@@ -514,7 +514,7 @@ static lv_obj_t *s_visual_glasses_button;
 static void on_visual_background(lv_event_t *event)
 {
     (void)event;
-    muse_settings_set_visual_background((muse_settings_visual_background() + 1) % 3);
+    muse_settings_set_visual_background((muse_settings_visual_background() + 1) % MUSE_VISUAL_BACKGROUND_COUNT);
     muse_state_poke();
 }
 
@@ -651,7 +651,7 @@ static void build_button_icons(lv_obj_t *face)
     s_mic_icon = make_mic(face, mic_size);
     lv_obj_align(s_mic_icon, t->align, t->x, t->y);
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
-    lv_obj_align(s_mic_icon, LV_ALIGN_TOP_RIGHT, -72, 54);
+    lv_obj_align(s_mic_icon, LV_ALIGN_TOP_RIGHT, -72, 66);
     mosaico_plate(s_mic_icon);
 #endif
     set_mic_color(COLOR_DIM);
@@ -674,7 +674,7 @@ static void build_button_icons(lv_obj_t *face)
     lv_obj_align(s_aux_icon, a->align, a->x, a->y);
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
     lv_obj_set_style_text_font(s_aux_icon, &lv_font_montserrat_20, 0);
-    lv_obj_align(s_aux_icon, LV_ALIGN_TOP_RIGHT, -112, 54);
+    lv_obj_align(s_aux_icon, LV_ALIGN_TOP_RIGHT, -112, 66);
     mosaico_plate(s_aux_icon);
 #endif
 }
@@ -1265,7 +1265,7 @@ static void build_answer(lv_obj_t *face, int ring_in)
     if (muse_board->touch && !muse_board->rim_controls) {
         build_speaker(face, spk_x, spk_y);
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
-        lv_obj_align(s_speaker, LV_ALIGN_TOP_RIGHT, -12, 44);
+        lv_obj_align(s_speaker, LV_ALIGN_TOP_RIGHT, -12, 56);
 #endif
     }
 
@@ -1700,13 +1700,17 @@ static void build_screen(void)
     lv_obj_align(status, LV_ALIGN_TOP_MID, 0, muse_board->rim_controls ? 40 : s_small ? 1 : 20 + s_dy);
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
     lv_obj_align(status, LV_ALIGN_TOP_RIGHT, -12, 8);
-    lv_obj_set_size(status, 168, 28);
+    lv_obj_set_size(status, 216, 40);
     mosaico_plate(status);
     lv_obj_set_style_pad_hor(status, 6, 0);
     lv_obj_set_style_pad_ver(status, 3, 0);
 #endif
     s_wifi_icon = make_label(status, &lv_font_montserrat_14, COLOR_DIM);
     s_ble_icon = make_label(status, &lv_font_montserrat_14, COLOR_DIM);
+#if CONFIG_MUSE_BOARD_ESP_MOSAICO
+    lv_obj_set_style_text_font(s_wifi_icon, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_font(s_ble_icon, &lv_font_montserrat_20, 0);
+#endif
 #if CONFIG_MUSE_WAKEWORD_ENABLE
     /* Whenever the wake word is on, so it's never listening unseen. */
     s_listen_icon = make_mic(status, s_small ? 10 : 14);
@@ -1714,8 +1718,8 @@ static void build_screen(void)
 #endif
     s_power_lbl = make_label(status, &lv_font_unscii_8, COLOR_DIM);
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
-    lv_obj_set_style_text_font(s_power_lbl, &lv_font_montserrat_14, 0);
-    lv_obj_set_width(s_power_lbl, 50);
+    lv_obj_set_style_text_font(s_power_lbl, &lv_font_montserrat_20, 0);
+    lv_obj_set_width(s_power_lbl, 72);
     lv_label_set_long_mode(s_power_lbl, LV_LABEL_LONG_MODE_CLIP);
 #endif
 
@@ -1746,10 +1750,10 @@ static void build_screen(void)
     int state_h = lv_font_get_line_height(muse_lang_label_font(muse_lang_status("READY"), &lv_font_unscii_8));
     lv_obj_align(s_name_lbl, LV_ALIGN_TOP_MID, 0, muse_board->rim_controls ? 88 : s_small ? 24 + state_h : 60 + s_dy);
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
-    lv_obj_set_size(s_name_lbl, 168, 20);
-    lv_obj_set_style_text_font(s_name_lbl, &lv_font_montserrat_14, 0);
+    lv_obj_set_size(s_name_lbl, 216, 30);
+    lv_obj_set_style_text_font(s_name_lbl, &lv_font_montserrat_20, 0);
     lv_label_set_long_mode(s_name_lbl, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_align(s_name_lbl, LV_ALIGN_TOP_RIGHT, -12, 94);
+    lv_obj_align(s_name_lbl, LV_ALIGN_TOP_RIGHT, -12, 108);
     mosaico_plate(s_name_lbl);
 #endif
     if (muse_board->rim_controls) {
@@ -2447,7 +2451,7 @@ static void update_power(float now)
 #endif
     if (strcmp(buf, lv_label_get_text(s_power_lbl)) != 0) {
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
-        lv_obj_set_style_text_font(s_power_lbl, &lv_font_montserrat_14, 0);
+        lv_obj_set_style_text_font(s_power_lbl, &lv_font_montserrat_20, 0);
 #else
         lv_obj_set_style_text_font(s_power_lbl, muse_lang_label_font(buf, &lv_font_unscii_8), 0);
 #endif

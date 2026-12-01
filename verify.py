@@ -7,7 +7,7 @@ sys.path.insert(0, str(root / "utils/ESP-Iris/components/esp_iris/tools"))
 from iris_gateway.system_update import load_system_update_bundle
 
 build = root / "esp32/build"
-bundle = load_system_update_bundle(build / "Muse-Gadget-Mosaico-v1.7.0.irisfw")
+bundle = load_system_update_bundle(build / "Muse-Gadget-Mosaico-v1.7.1.irisfw")
 assert (bundle.chip_id, bundle.flash_size) == (0x20, 16 << 20)
 table, app = bundle.components
 assert (table.kind.name, table.target_offset) == ("PARTITION_TABLE", 0x8000)

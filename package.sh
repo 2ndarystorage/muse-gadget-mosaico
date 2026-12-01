@@ -9,7 +9,7 @@ utils="$root/utils"
 python=${PYTHON:-python3}
 "$python" "$utils/mosaico-tools/tools/prepare_system_update.py" \
     --partition-csv partitions_mosaico_vibe2.csv --partition-table "$partition_table" \
-    --application "$build_dir/muse-gadget.bin" --stage-dir "$stage" --release 1.7.0
+    --application "$build_dir/muse-gadget.bin" --stage-dir "$stage" --release 1.7.1
 "$python" "$utils/ESP-Iris/components/esp_iris/tools/system_update_bundle.py" \
     "$stage/manifest.json" --component-root "$stage" --target-layout "$partition_table" \
-    --output "$build_dir/Muse-Gadget-Mosaico-v1.7.0.irisfw"
+    --output "$build_dir/Muse-Gadget-Mosaico-v1.7.1.irisfw"

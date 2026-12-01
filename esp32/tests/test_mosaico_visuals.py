@@ -18,7 +18,7 @@ class VisualsTest(unittest.TestCase):
             self.assertIn(0,pixels)
             self.assertTrue(any(pixels))
         bg=(ASSETS/'backgrounds.indexed').read_bytes()
-        self.assertEqual(len(bg),3*(512+120*120))
+        self.assertEqual(len(bg),9*(512+120*120))
 
     def test_renderer_selection_transparency_and_timing(self):
         src=ASSETS/'muse_pixel.c'
@@ -32,8 +32,9 @@ const kinako_frame_t kinako_frames[42]={
  [1]={.palette={[1]=1234},.pixels={[0]=1}},
  [21]={.palette={[1]=4321},.pixels={[0]=1}}
 };
-const background_frame_t kinako_backgrounds[3]={
- {.palette={100}},{.palette={200}},{.palette={300}}
+const background_frame_t kinako_backgrounds[9]={
+ {.palette={100}},{.palette={200}},{.palette={300}},
+ [8]={.palette={900}}
 };
 int main(void) {
  muse_pose_t p={.mode=MUSE_MODE_IDLE};uint16_t out[480];
@@ -46,6 +47,8 @@ int main(void) {
  assert(out[0]==4321 && out[479]==100);
  theme=2;muse_pixel_render(&p);muse_pixel_scale(out,480,0,479,0,0);
  assert(out[0]==4321 && out[479]==300);
+ theme=8;muse_pixel_render(&p);muse_pixel_scale(out,480,0,479,0,0);
+ assert(out[479]==900);
  p.mode_t=23.99f;muse_pixel_render(&p);assert(frame==&kinako_frames[21]);
  p.mode_t=24;muse_pixel_render(&p);assert(frame==&kinako_frames[24]);
  for(int g=0;g<2;g++)for(int m=0;m<MUSE_MODE_COUNT;m++)for(int t=0;t<300;t++) {

@@ -175,7 +175,7 @@ esp_err_t muse_settings_init(void)
     if (s_tts_provider > MUSE_TTS_NONE) s_tts_provider = MUSE_TTS_GOOGLE;
     load_u8("visual_bg", &s_visual_background);
     load_u8("visual_glasses", &s_visual_glasses);
-    s_visual_background %= 3;
+    s_visual_background %= MUSE_VISUAL_BACKGROUND_COUNT;
     s_visual_glasses %= 2;
 #endif
     if (nvs_get_u8(s_nvs, "wifi_on", &b) == ESP_OK) {
@@ -516,7 +516,7 @@ int muse_settings_visual_glasses(void)
 }
 void muse_settings_set_visual_background(int index)
 {
-    if (index < 0 || index >= 3) return;
+    if (index < 0 || index >= MUSE_VISUAL_BACKGROUND_COUNT) return;
     LOCKED(s_visual_background = index; save_u8("visual_bg", index));
 }
 void muse_settings_set_visual_glasses(int index)

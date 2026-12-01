@@ -260,7 +260,9 @@ static int stacked_text_w(void)
 
 static lv_obj_t *label(lv_obj_t *parent, const lv_font_t *font, uint32_t color, const char *text)
 {
+#if !CONFIG_MUSE_BOARD_ESP_MOSAICO
     char shown[SHOWN_MAX];
+#endif
     lv_obj_t *l = lv_label_create(parent);
     lv_obj_set_style_text_font(l, settings_font(font), 0);
     lv_obj_set_style_text_color(l, lv_color_hex(color), 0);
@@ -1170,7 +1172,7 @@ static void tick_wifi(void)
         strlcpy(buf, T("No saved networks. Scan and pick one."), sizeof(buf));
         break;
     case MUSE_WIFI_CONNECTING:
-        snprintf(buf, sizeof(buf), T("Joining %s\n%s"), w.ssid, w.detail);
+        snprintf(buf, sizeof(buf), T("Joining %s\n%s"), w.ssid, T(w.detail));
         break;
     case MUSE_WIFI_CONNECTED:
         if (muse_board->epaper) {
@@ -1184,7 +1186,7 @@ static void tick_wifi(void)
         break;
     case MUSE_WIFI_FAILED:
     default:
-        snprintf(buf, sizeof(buf), T("Couldn't join %s\n%s"), w.ssid, w.detail);
+        snprintf(buf, sizeof(buf), T("Couldn't join %s\n%s"), w.ssid, T(w.detail));
         break;
     }
     set_text(s_wifi_status, buf);
@@ -1293,7 +1295,7 @@ static void build_hatch_page(lv_obj_t *tile)
 
 static void tick_hatch(void)
 {
-    char link[96];
+    char link[256];
     const char *paired = !muse_link_hatch_linked()    ? "not paired"
                          : muse_link_sdk_token_changed() ? "paired with another SDK token, pair again to use this one"
                                                          : "paired";
@@ -1308,7 +1310,7 @@ static void tick_hatch(void)
     muse_hatch_status(&h);
     char buf[96];
     if (h.detail[0]) {
-        snprintf(buf, sizeof(buf), "%s\n%s", T(muse_hatch_state_name(h.state)), h.detail);
+        snprintf(buf, sizeof(buf), "%s\n%s", T(muse_hatch_state_name(h.state)), T(h.detail));
     } else {
         strlcpy(buf, muse_hatch_state_name(h.state), sizeof(buf));
     }
@@ -1391,8 +1393,8 @@ static void tick_ble(void)
 
 static void set_val(lv_obj_t *l, const char *fmt, int v)
 {
-    char buf[16];
-    snprintf(buf, sizeof(buf), fmt, v);
+    char buf[32];
+    snprintf(buf, sizeof(buf), T(fmt), v);
     set_text(l, buf);
 }
 
@@ -1869,7 +1871,7 @@ static void build_power_page(lv_obj_t *tile)
     button(list, LV_SYMBOL_POWER "  Power off", COLOR_DANGER, on_power_off, NULL);
     button(list, LV_SYMBOL_REFRESH "  Restart", COLOR_TEXT, on_restart, NULL);
     button(list, "Cancel", COLOR_TEXT, on_back, NULL);
-    char text[128];
+    char text[384];
     const char *power = muse_board->power_button ? muse_board->power_button : muse_board->talk_button;
     const char *sleep = muse_board->power_button ? muse_board->power_button : muse_board->aux_button;
     if (power && !strcmp(power, "screen")) {
@@ -1996,7 +1998,7 @@ static void tick_home(void)
 #endif
 
     snprintf(buf, sizeof(buf), narrow_panel() ? "Muse %s\n%s" : "Muse %s  -  %s", esp_app_get_description()->version,
-             w.state == MUSE_WIFI_CONNECTED ? w.ip : "offline");
+             w.state == MUSE_WIFI_CONNECTED ? w.ip : T("offline"));
     set_text(s_about, buf);
 }
 

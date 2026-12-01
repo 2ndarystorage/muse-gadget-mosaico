@@ -22,6 +22,9 @@
 
 #include "muse_text.h"
 #include "sdkconfig.h"
+#if CONFIG_MUSE_BOARD_ESP_MOSAICO
+#include "muse_ja.h"
+#endif
 #if !CONFIG_MUSE_UI_FREEINK
 #include "lvgl.h"
 #endif
@@ -40,7 +43,30 @@ typedef struct {
     const char *en, *text;
 } muse_lang_entry_t;
 
-#if CONFIG_MUSE_UI_LANG_VI || CONFIG_MUSE_UI_LANG_PT_BR
+#if CONFIG_MUSE_BOARD_ESP_MOSAICO
+const char *muse_lang_status(const char *en) { return muse_ja(en); }
+const char *muse_lang_message(const char *en) { return muse_ja(en); }
+const char *muse_lang_menu(const char *en) { return muse_ja(en); }
+#if !CONFIG_MUSE_UI_FREEINK
+LV_FONT_DECLARE(muse_font_jp_28)
+const lv_font_t *muse_lang_montserrat(const lv_font_t *font)
+{
+    static lv_font_t copies[8];
+    static const lv_font_t *originals[8];
+    for (unsigned i = 0; i < 8; i++) {
+        if (originals[i] == font) return &copies[i];
+        if (!originals[i]) {
+            originals[i] = font; copies[i] = *font;
+            copies[i].fallback = &muse_font_jp_28;
+            copies[i].line_height = muse_font_jp_28.line_height;
+            copies[i].base_line = muse_font_jp_28.base_line;
+            return &copies[i];
+        }
+    }
+    return &muse_font_jp_28;
+}
+#endif
+#elif CONFIG_MUSE_UI_LANG_VI || CONFIG_MUSE_UI_LANG_PT_BR
 #if CONFIG_MUSE_UI_LANG_VI
 /* Short names, upper case like the English: they head the screen. */
 static const muse_lang_entry_t STATUS[] = {
@@ -642,6 +668,9 @@ LV_FONT_DECLARE(muse_font_latin_16)
 
 const lv_font_t *muse_lang_label_font(const char *text, const lv_font_t *plain)
 {
+#if CONFIG_MUSE_BOARD_ESP_MOSAICO
+    if (muse_text_has_cjk(text)) return &muse_font_jp_28;
+#endif
 #if CONFIG_MUSE_LATIN_FONT
     if (muse_text_has_latin(text)) {
         return &muse_font_latin_16;
@@ -671,7 +700,9 @@ static bool pt_letter(uint32_t c)
 
 bool muse_lang_showable(const char *text)
 {
-#if CONFIG_MUSE_UI_LANG_PT_BR
+#if CONFIG_MUSE_BOARD_ESP_MOSAICO
+    return muse_text_has_cjk(text);
+#elif CONFIG_MUSE_UI_LANG_PT_BR
     bool accented = false;
     for (const unsigned char *p = (const unsigned char *)text; *p;) {
         if (*p < 0x80) {
