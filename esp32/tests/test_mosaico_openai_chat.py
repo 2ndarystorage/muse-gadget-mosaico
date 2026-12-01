@@ -1,0 +1,72 @@
+"""Run the real asynchronous chat worker with bounded fake HTTP responses."""
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from test_mosaico_google_tts import FAKES, HARNESS
+
+ROOT=Path(__file__).resolve().parents[1]
+
+class OpenAIChatTest(unittest.TestCase):
+    def test_reply_history_errors_partial_io_and_cancel(self):
+        harness=HARNESS[:HARNESS.index('static void read_failure')]
+        harness=harness.replace('muse_google_tts.h','muse_openai_chat.h').replace('muse_google_tts_cancel','muse_openai_chat_cancel')
+        start=harness.index('static const char response[]')
+        end=harness.index('\n',start)
+        harness=harness[:start]+'static const char *response;'+harness[end:]
+        harness=harness.replace('sizeof(response)-1','strlen(response)')
+        old='assert(!strcmp(cfg->url,provider==1 ? "https://api.openai.com/v1/audio/speech" : "https://texttospeech.googleapis.com/v1/text:synthesize"));'
+        harness=harness.replace(old,'assert(!strcmp(cfg->url,"https://api.openai.com/v1/responses"));')
+        harness=harness.replace('static int provider;','static int provider __attribute__((unused));')
+        harness+='''
+void muse_settings_openai_model(char *out,size_t n) {snprintf(out,n,"gpt-4.1-mini");}
+int main(void) {
+ const char *valid="{\\"output\\":[{\\"type\\":\\"message\\",\\"content\\":[{\\"type\\":\\"output_text\\",\\"text\\":\\"こんにちは\\"}]}]}";
+ response=valid;
+ muse_openai_chat_init();
+ configured=false;assert(!muse_openai_chat_start("hello"));configured=true;
+ assert(muse_openai_chat_start("hello"));run_worker();
+ char text[1024];bool failed=false;
+ assert(muse_openai_chat_reply(text,sizeof(text),&failed) && !failed && !strcmp(text,"こんにちは"));
+ assert(!muse_openai_chat_reply(text,sizeof(text),&failed));
+ assert(strstr(request_body,"gpt-4.1-mini") && strstr(request_body,"\\"store\\":false"));
+ assert(muse_openai_chat_start("second"));run_worker();
+ assert(strstr(request_body,"hello") && strstr(request_body,"こんにちは") && strstr(request_body,"second"));
+ assert(muse_openai_chat_reply(text,sizeof(text),&failed) && !failed);
+ status=401;assert(muse_openai_chat_start("denied"));run_worker();
+ assert(muse_openai_chat_reply(text,sizeof(text),&failed) && failed);
+ char state[64];muse_openai_chat_status(state,sizeof(state));assert(strstr(state,"401"));
+ status=200;assert(muse_openai_chat_start("cancelled"));cancel_read=true;run_worker();
+ assert(!muse_openai_chat_reply(text,sizeof(text),&failed));
+ assert(muse_openai_chat_start("after cancel"));run_worker();
+ assert(!strstr(request_body,"cancelled") && !strstr(request_body,"denied"));
+ assert(muse_openai_chat_reply(text,sizeof(text),&failed) && !failed);
+ response="{\\"output\\":[]}";
+ assert(muse_openai_chat_start("empty"));run_worker();
+ assert(muse_openai_chat_reply(text,sizeof(text),&failed) && failed);
+ response=valid;
+ muse_openai_chat_clear();assert(muse_openai_chat_start("new chat"));run_worker();
+ assert(!strstr(request_body,"after cancel") && !strstr(request_body,"hello"));
+ muse_openai_chat_clear();
+ puts("OpenAI partial I/O, history, reset, refusal and cancellation passed");
+ return 0;
+}
+'''
+        with tempfile.TemporaryDirectory() as directory:
+            d=Path(directory);(d/'fakes.h').write_text(FAKES)
+            for name in ['esp_err.h','esp_crt_bundle.h','esp_heap_caps.h','esp_http_client.h','esp_log.h',
+                         'freertos/FreeRTOS.h','freertos/queue.h','freertos/semphr.h','freertos/task.h',
+                         'mbedtls/platform_util.h']:
+                p=d/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text('#include "fakes.h"\n')
+            (d/'sdkconfig.h').write_text('#define CONFIG_MUSE_BOARD_ESP_MOSAICO 1\n')
+            (d/'harness.c').write_text(harness)
+            cjson=ROOT/'managed_components/espressif__cjson/cJSON'
+            built=subprocess.run(['cc','-std=gnu11','-Wall','-Wextra','-Werror','-Wno-deprecated-declarations',
+                '-fsanitize=address,undefined','-I'+str(d),'-I'+str(ROOT/'components/muse'),'-I'+str(cjson),
+                str(d/'harness.c'),str(ROOT/'components/muse/muse_openai_chat.c'),str(cjson/'cJSON.c'),
+                '-lm','-o',str(d/'run')],text=True,capture_output=True)
+            self.assertEqual(built.returncode,0,built.stderr)
+            tested=subprocess.run([str(d/'run')],text=True,capture_output=True,timeout=10)
+            self.assertEqual(tested.returncode,0,tested.stderr)
+
+if __name__=='__main__':unittest.main()

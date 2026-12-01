@@ -1,0 +1,8 @@
+**/build/
+**/managed_components/
+**/__pycache__/
+**/._*
+**/.DS_Store
+**/dev_signing_key.pem
+**/sdkconfig
+.env*

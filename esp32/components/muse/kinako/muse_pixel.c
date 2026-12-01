@@ -1,0 +1,71 @@
+#include "muse_pixel.h"
+#include "muse_settings.h"
+
+enum { EDGE = 192, MAX_SIZE = 512 };
+typedef struct {
+    uint16_t palette[256];
+    uint8_t pixels[EDGE * EDGE];
+} kinako_frame_t;
+extern const kinako_frame_t kinako_frames[];
+static const kinako_frame_t *frame = &kinako_frames[0];
+static uint16_t map[MAX_SIZE];
+static int size;
+typedef struct {
+    uint16_t palette[256];
+    uint8_t pixels[120 * 120];
+} background_frame_t;
+extern const background_frame_t kinako_backgrounds[];
+static const background_frame_t *background = &kinako_backgrounds[0];
+
+static const struct {
+    unsigned count;
+    uint8_t poses[6];
+    uint32_t accent;
+} states[MUSE_MODE_COUNT] = {
+    [MUSE_MODE_BOOT] = {1, {1}, 0xffe9bb},
+    [MUSE_MODE_IDLE] = {6, {1, 4, 6, 10, 11, 15}, 0xffcc85},
+    [MUSE_MODE_LISTENING] = {3, {14, 7, 16}, 0x80d8ff},
+    [MUSE_MODE_THINKING] = {2, {19, 17}, 0xd9a6ff},
+    [MUSE_MODE_SPEAKING] = {6, {18, 8, 3, 12, 13, 5}, 0x88efbf},
+    [MUSE_MODE_ERROR] = {2, {2, 20}, 0xff9292},
+    [MUSE_MODE_OFF] = {1, {9}, 0xbab0ec},
+};
+
+uint32_t muse_pixel_accent(muse_mode_t mode)
+{
+    return states[(unsigned)mode < MUSE_MODE_COUNT ? mode : MUSE_MODE_IDLE].accent;
+}
+
+void muse_pixel_render(const muse_pose_t *pose)
+{
+    muse_mode_t mode = pose->mode;
+    if ((unsigned)mode >= MUSE_MODE_COUNT) mode = MUSE_MODE_IDLE;
+    unsigned phase = (unsigned)(pose->mode_t / 24.0f);
+    unsigned id = states[mode].poses[phase % states[mode].count];
+    if (mode == MUSE_MODE_BOOT) id = 1;
+    else {
+        if (mode == MUSE_MODE_THINKING && pose->working) id = 17;
+        if (mode == MUSE_MODE_IDLE && pose->happy > 0.2f) id = 5;
+    }
+    id += 20 * muse_settings_visual_glasses();
+    background = &kinako_backgrounds[muse_settings_visual_background()];
+    frame = &kinako_frames[id];
+}
+
+void muse_pixel_set_size(int px)
+{
+    size = px < 1 ? 1 : (px > MAX_SIZE ? MAX_SIZE : px);
+    for (int i = 0; i < size; ++i) map[i] = i * EDGE / size;
+}
+
+void muse_pixel_scale(uint16_t *dst, int stride, int x0, int x1, int y0, int y1)
+{
+    for (int y = y0; y <= y1; ++y, dst += stride) {
+        const uint8_t *row = frame->pixels + map[y] * EDGE;
+        const uint8_t *bg = background->pixels + (y * 120 / size) * 120;
+        for (int x = x0; x <= x1; ++x) {
+            unsigned index = row[map[x]];
+            dst[x-x0] = index ? frame->palette[index] : background->palette[bg[x * 120 / size]];
+        }
+    }
+}

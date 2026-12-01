@@ -1,0 +1,16 @@
+#pragma once
+#include <stdbool.h>
+#include <stddef.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+void muse_openai_chat_init(void);
+bool muse_openai_chat_start(const char *text);
+void muse_openai_chat_cancel(void);
+void muse_openai_chat_clear(void);
+/* Nonblocking: true only when this request has finished. */
+bool muse_openai_chat_reply(char *text, size_t capacity, bool *failed);
+void muse_openai_chat_status(char *text, size_t capacity);
+#ifdef __cplusplus
+}
+#endif
