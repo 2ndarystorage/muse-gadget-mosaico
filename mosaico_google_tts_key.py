@@ -12,7 +12,9 @@ import subprocess
 import sys
 
 DEVICE_ID = "4553502d4952495301001c2904d122f6"
-DEFAULT_TOOLS = Path.home() / "Documents/Codex/2026-11-27/es/outputs/ESP-Mosaico-HFP-Gateway"
+DEFAULT_TOOLS = Path.home() / "Mosaico_HFP_A2DP"
+if not (DEFAULT_TOOLS / "mosaico.py").is_file():
+    DEFAULT_TOOLS = Path.home() / "Documents/Codex/2026-11-27/es/outputs/ESP-Mosaico-HFP-Gateway"
 
 
 def valid_key(key):
@@ -48,7 +50,7 @@ def invoke(main, tool_root, args):
     with contextlib.redirect_stdout(capture), contextlib.redirect_stderr(capture):
         result = main(["--json", "iris", *args], tool_root=tool_root)
     if result:
-        raise RuntimeError("USB通信に失敗しました。接続を確認してください。送信には本体v1.6.0以降が必要です。")
+        raise RuntimeError("USB通信に失敗しました。接続を確認してください。Museトークンの送信には本体v1.7.0以降が必要です。")
     return json.loads(capture.getvalue())
 
 
