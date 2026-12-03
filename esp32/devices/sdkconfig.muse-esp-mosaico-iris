@@ -54,3 +54,6 @@ CONFIG_ESP_IRIS_HEALTH_TIMEOUT_MS=45000
 # Panics go to the retained coredump partition, which Vibe Mode reads back.
 CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
 CONFIG_APP_RETRIEVE_LEN_ELF_SHA=64
+
+# Application RPCs plus the three recovery/OTA RPCs must all fit.
+CONFIG_ESP_IRIS_MAX_RPC_HANDLERS=16

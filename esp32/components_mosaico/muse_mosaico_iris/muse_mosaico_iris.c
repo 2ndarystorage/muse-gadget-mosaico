@@ -15,6 +15,10 @@
  */
 
 #include "sdkconfig.h"
+#include "muse_usb_setup.h"
+#if CONFIG_ESP_IRIS_MAX_RPC_HANDLERS < 11
+#error "Muse setup needs eight application RPCs plus three recovery RPCs"
+#endif
 #include "esp_err.h"
 #include "esp_iris.h"
 #include "iris_ota_support.h"
@@ -169,5 +173,6 @@ void muse_mosaico_iris_start(void)
     ESP_ERROR_CHECK_WITHOUT_ABORT(esp_iris_rpc_register(0x4d41, 5, google_tts_key_set, (void *)2));
     ESP_ERROR_CHECK_WITHOUT_ABORT(esp_iris_rpc_register(0x4d41, 6, news_control, NULL));
     ESP_ERROR_CHECK_WITHOUT_ABORT(esp_iris_rpc_register(0x4d41, 7, news_control, (void *)1));
+    ESP_ERROR_CHECK(esp_iris_rpc_register(0x4d41, 8, muse_usb_setup_rpc, NULL));
     iris_ota_support_start();
 }

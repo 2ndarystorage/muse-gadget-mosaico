@@ -17,12 +17,12 @@
 # muse_mosaico_iris_start() if it is linked in. WHOLE_ARCHIVE, since nothing
 # else references it and the board file only declares it weak.
 # muse_mirror_iris.c, under CONFIG_MUSE_MIRROR_IRIS, carries the mirror over it.
-set(srcs "muse_mosaico_iris.c" "muse_mirror_iris.c")
+set(srcs "muse_mosaico_iris.c" "muse_mirror_iris.c" "muse_usb_setup.c")
 if(CONFIG_MUSE_POWER_TEST)
     list(APPEND srcs "muse_ptest_iris.c")
 endif()
 idf_component_register(
     SRCS ${srcs}
-    PRIV_REQUIRES esp_iris esp_mosaico_app_recovery esp_timer muse muse_mirror esp_pm mbedtls
+    PRIV_REQUIRES esp_iris esp_mosaico_app_recovery esp_timer muse muse_mirror esp_pm mbedtls espressif__cjson
     WHOLE_ARCHIVE
 )
