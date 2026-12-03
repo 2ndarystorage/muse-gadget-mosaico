@@ -510,7 +510,7 @@ static void mosaico_plate(lv_obj_t *obj)
     lv_obj_set_style_radius(obj, 6, 0);
 }
 
-static lv_obj_t *s_visual_glasses_button;
+static lv_obj_t *s_visual_glasses_button,*s_visual_headphones;
 static void on_visual_background(lv_event_t *event)
 {
     (void)event;
@@ -521,24 +521,30 @@ static void on_visual_background(lv_event_t *event)
 static void on_visual_glasses(lv_event_t *event)
 {
     (void)event;
-    muse_settings_set_visual_glasses(1 - muse_settings_visual_glasses());
+    muse_settings_set_visual_glasses((muse_settings_visual_glasses()+1)%MUSE_VISUAL_GLASSES_COUNT);
     muse_state_poke();
+}
+
+static void on_visual_news(lv_event_t *event)
+{
+    (void)event;muse_voice_news();
 }
 
 static void build_visual_buttons(lv_obj_t *face)
 {
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < 3; i++) {
         lv_obj_t *button = lv_button_create(face);
         lv_obj_remove_style_all(button);
-        lv_obj_set_size(button, 56, 52);
+        lv_obj_set_size(button,i==2?80:56,52);
         lv_obj_align(button, LV_ALIGN_BOTTOM_LEFT, 12 + i * 68, -14);
         lv_obj_remove_flag(button, LV_OBJ_FLAG_SCROLLABLE);
         mosaico_plate(button);
         lv_obj_set_style_bg_opa(button, LV_OPA_90, LV_STATE_PRESSED);
-        lv_obj_add_event_cb(button, i ? on_visual_glasses : on_visual_background, LV_EVENT_CLICKED, NULL);
-        if (!i) {
+        lv_obj_add_event_cb(button,i==2?on_visual_news:i==1?on_visual_glasses:on_visual_background,LV_EVENT_CLICKED,NULL);
+        if (i != 1) {
             lv_obj_t *icon = make_label(button, &lv_font_montserrat_28, 0xffffff);
-            lv_label_set_text(icon, LV_SYMBOL_IMAGE);
+            lv_label_set_text(icon,i==2?"ニュース":LV_SYMBOL_IMAGE);
+            if(i==2)lv_obj_set_style_text_font(icon,&muse_font_jp_ui_16,0);
             lv_obj_center(icon);
         } else {
             s_visual_glasses_button = button;
@@ -560,6 +566,15 @@ static void build_visual_buttons(lv_obj_t *face)
             lv_obj_set_style_bg_color(bridge, lv_color_hex(0xf3e7cb), 0);
             lv_obj_set_style_bg_opa(bridge, LV_OPA_COVER, 0);
             lv_obj_center(bridge);
+            s_visual_headphones=lv_obj_create(button);
+            lv_obj_remove_style_all(s_visual_headphones);
+            lv_obj_remove_flag(s_visual_headphones,LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
+            lv_obj_set_size(s_visual_headphones,42,29);
+            lv_obj_set_style_radius(s_visual_headphones,14,0);
+            lv_obj_set_style_border_width(s_visual_headphones,3,0);
+            lv_obj_set_style_border_color(s_visual_headphones,lv_color_hex(0xb8c8e4),0);
+            lv_obj_set_style_border_side(s_visual_headphones,LV_BORDER_SIDE_TOP|LV_BORDER_SIDE_LEFT|LV_BORDER_SIDE_RIGHT,0);
+            lv_obj_align(s_visual_headphones,LV_ALIGN_TOP_MID,0,2);
         }
     }
 }
@@ -651,8 +666,9 @@ static void build_button_icons(lv_obj_t *face)
     s_mic_icon = make_mic(face, mic_size);
     lv_obj_align(s_mic_icon, t->align, t->x, t->y);
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
-    lv_obj_align(s_mic_icon, LV_ALIGN_TOP_RIGHT, -72, 66);
+    lv_obj_align(s_mic_icon, LV_ALIGN_BOTTOM_RIGHT, -76, -60);
     mosaico_plate(s_mic_icon);
+    if(!muse_board->touch_talk)lv_obj_add_flag(s_mic_icon,LV_OBJ_FLAG_HIDDEN);
 #endif
     set_mic_color(COLOR_DIM);
     if (muse_board->touch_talk) {
@@ -675,7 +691,7 @@ static void build_button_icons(lv_obj_t *face)
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
     lv_obj_set_style_text_font(s_aux_icon, &lv_font_montserrat_20, 0);
     lv_obj_align(s_aux_icon, LV_ALIGN_TOP_RIGHT, -112, 66);
-    mosaico_plate(s_aux_icon);
+    lv_obj_add_flag(s_aux_icon,LV_OBJ_FLAG_HIDDEN);   /* duplicate non-interactive power hint */
 #endif
 }
 
@@ -1049,7 +1065,7 @@ static int reply_bottom(int w, int ring_in)
 {
     int bottom = s_h / 2 - 28;
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
-    bottom = s_h / 2 - 88;   /* clear the bottom-left visual controls */
+    bottom = s_h / 2 - 132;   /* clear status, speaker and bottom dock */
 #endif
     if (muse_board->round) {
         int r = ring_in - 6;
@@ -1238,7 +1254,7 @@ static void build_answer(lv_obj_t *face, int ring_in)
     art_bottom = l->y + l->px / 2 - ART_BLANK_ROWS * MINI_CELL_PX;
     s_read_top = (art_bottom > spk_y + spk_r ? art_bottom : spk_y + spk_r) + 8;
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
-    s_read_top = -s_h / 2 + 188;   /* below the top-right status cluster */
+    s_read_top = -s_h / 2 + 48;   /* controls now live in the bottom dock */
 #endif
     layout_read(muse_settings_text_size());
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
@@ -1265,7 +1281,7 @@ static void build_answer(lv_obj_t *face, int ring_in)
     if (muse_board->touch && !muse_board->rim_controls) {
         build_speaker(face, spk_x, spk_y);
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
-        lv_obj_align(s_speaker, LV_ALIGN_TOP_RIGHT, -12, 56);
+        lv_obj_align(s_speaker, LV_ALIGN_BOTTOM_RIGHT, -12, -52);
 #endif
     }
 
@@ -1699,8 +1715,8 @@ static void build_screen(void)
     lv_obj_set_style_pad_column(status, s_small ? 4 : 8, 0);
     lv_obj_align(status, LV_ALIGN_TOP_MID, 0, muse_board->rim_controls ? 40 : s_small ? 1 : 20 + s_dy);
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
-    lv_obj_align(status, LV_ALIGN_TOP_RIGHT, -12, 8);
-    lv_obj_set_size(status, 216, 40);
+    lv_obj_align(status, LV_ALIGN_BOTTOM_RIGHT, -12, -8);
+    lv_obj_set_size(status, 216, 36);
     mosaico_plate(status);
     lv_obj_set_style_pad_hor(status, 6, 0);
     lv_obj_set_style_pad_ver(status, 3, 0);
@@ -1734,7 +1750,7 @@ static void build_screen(void)
     lv_obj_set_style_text_letter_space(s_state_lbl, 0, 0);
     lv_obj_set_style_text_align(s_state_lbl, LV_TEXT_ALIGN_RIGHT, 0);
     lv_label_set_long_mode(s_state_lbl, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_align(s_state_lbl, LV_ALIGN_BOTTOM_RIGHT, -12, -42);
+    lv_obj_align(s_state_lbl, LV_ALIGN_BOTTOM_RIGHT, -12, -102);
     mosaico_plate(s_state_lbl);
     lv_obj_set_style_pad_hor(s_state_lbl, 4, 0);
 #endif
@@ -1888,7 +1904,7 @@ static void build_screen(void)
         int x = -span / 2 + i * (meter_size + METER_GAP_PX) + meter_size / 2;
         lv_obj_align(seg, LV_ALIGN_CENTER, x, meter_y);
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
-        lv_obj_align(seg, LV_ALIGN_BOTTOM_RIGHT, -12 - (METER_SEGS - 1 - i) * (meter_size + METER_GAP_PX), -20);
+        lv_obj_align(seg, LV_ALIGN_BOTTOM_RIGHT, -12 - (METER_SEGS - 1 - i) * (meter_size + METER_GAP_PX), -94);
 #endif
         s_meter[i] = seg;
     }
@@ -2069,7 +2085,7 @@ static void build_overlays(void)
         lv_obj_remove_flag(d, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_align(d, LV_ALIGN_BOTTOM_MID, (2 * i - (PAGE_DOTS - 1)) * 8, -14);
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
-        lv_obj_align(d, LV_ALIGN_BOTTOM_RIGHT, -12 - i * 14, -76);
+        lv_obj_align(d, LV_ALIGN_BOTTOM_MID, (i-1)*14, -78);
 #endif
         s_dots[i] = d;
     }
@@ -2788,9 +2804,16 @@ static void frame_tick(lv_timer_t *timer)
 #endif
     update_control_hints(muse_state_mode(NULL));
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
+    if(s_name_lbl)lv_obj_add_flag(s_name_lbl,LV_OBJ_FLAG_HIDDEN);
+    if(s_aux_icon)lv_obj_add_flag(s_aux_icon,LV_OBJ_FLAG_HIDDEN);
+#endif
+#if CONFIG_MUSE_BOARD_ESP_MOSAICO
     if (s_visual_glasses_button) {
         /* Show the destination, so the button previews the next glasses. */
-        uint32_t color = muse_settings_visual_glasses() ? 0xf18a34 : 0x171b25;
+        static const uint32_t colors[]={0xf18a34,0x171b25,0x348bdf,0x36ab75,0x9560ca,0xe462a7,0x9bb8c4,0x171b25,0xf18a34};
+        unsigned next=(muse_settings_visual_glasses()+1)%MUSE_VISUAL_GLASSES_COUNT;
+        uint32_t color=colors[next];
+        if(s_visual_headphones)lv_obj_set_flag(s_visual_headphones,LV_OBJ_FLAG_HIDDEN,next<7);
         for (int i = 0; i < 2; i++)
             lv_obj_set_style_bg_color(lv_obj_get_child(s_visual_glasses_button, i), lv_color_hex(color), 0);
     }

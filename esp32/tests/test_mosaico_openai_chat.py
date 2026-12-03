@@ -15,10 +15,17 @@ class OpenAIChatTest(unittest.TestCase):
         end=harness.index('\n',start)
         harness=harness[:start]+'static const char *response;'+harness[end:]
         harness=harness.replace('sizeof(response)-1','strlen(response)')
+        harness=harness.replace('static const char *response;', 'static const char *response, *next_response;')
+        harness=harness.replace('static char request_body[2048];','static char request_body[16384];')
+        harness=harness.replace('int esp_http_client_cleanup(void *p) {(void)p;return 0;}', 'int esp_http_client_cleanup(void *p) {(void)p;if(next_response){response=next_response;next_response=NULL;}return 0;}')
         old='assert(!strcmp(cfg->url,provider==1 ? "https://api.openai.com/v1/audio/speech" : "https://texttospeech.googleapis.com/v1/text:synthesize"));'
         harness=harness.replace(old,'assert(!strcmp(cfg->url,"https://api.openai.com/v1/responses"));')
         harness=harness.replace('static int provider;','static int provider __attribute__((unused));')
         harness+='''
+#include "muse_news.h"
+static int news_fetches;
+bool muse_news_fetch(muse_news_result_t *r) {memset(r,0,sizeof(*r));r->count=1;strcpy(r->items[0].title,"Live headline");strcpy(r->items[0].link,"https://example.com/news");news_fetches++;return true;}
+
 void muse_settings_openai_model(char *out,size_t n) {snprintf(out,n,"gpt-4.1-mini");}
 int main(void) {
  const char *valid="{\\"output\\":[{\\"type\\":\\"message\\",\\"content\\":[{\\"type\\":\\"output_text\\",\\"text\\":\\"こんにちは\\"}]}]}";
@@ -47,6 +54,16 @@ int main(void) {
  response=valid;
  muse_openai_chat_clear();assert(muse_openai_chat_start("new chat"));run_worker();
  assert(!strstr(request_body,"after cancel") && !strstr(request_body,"hello"));
+ muse_openai_chat_clear();
+ const char *tool="{\\"output\\":[{\\"type\\":\\"function_call\\",\\"name\\":\\"get_news_headlines\\",\\"arguments\\":\\"{}\\",\\"call_id\\":\\"call-news-1\\"}]}";
+ response=tool;next_response=valid;
+ assert(muse_openai_chat_start("news please"));run_worker();
+ assert(news_fetches==1 && strstr(request_body,"function_call_output") && strstr(request_body,"Live headline"));
+ assert(strstr(request_body,"call-news-1") && strstr(request_body,"tool_choice"));
+ assert(muse_openai_chat_reply(text,sizeof(text),&failed) && !failed);
+ response="{\\"output\\":[{\\"type\\":\\"function_call\\",\\"name\\":\\"other\\",\\"arguments\\":\\"{}\\",\\"call_id\\":\\"x\\"}]}";
+ assert(muse_openai_chat_start("bad tool"));run_worker();
+ assert(muse_openai_chat_reply(text,sizeof(text),&failed) && failed && news_fetches==1);
  muse_openai_chat_clear();
  puts("OpenAI partial I/O, history, reset, refusal and cancellation passed");
  return 0;

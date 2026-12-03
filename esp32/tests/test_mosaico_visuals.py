@@ -51,9 +51,10 @@ int main(void) {
  assert(out[479]==900);
  p.mode_t=23.99f;muse_pixel_render(&p);assert(frame==&kinako_frames[21]);
  p.mode_t=24;muse_pixel_render(&p);assert(frame==&kinako_frames[24]);
- for(int g=0;g<2;g++)for(int m=0;m<MUSE_MODE_COUNT;m++)for(int t=0;t<300;t++) {
+ for(int g=0;g<9;g++)for(int m=0;m<MUSE_MODE_COUNT;m++)for(int t=0;t<300;t++) {
   glasses=g;p.mode=m;p.mode_t=t;p.t=t;muse_pixel_render(&p);
-  assert(frame>=kinako_frames+1+20*g && frame<=kinako_frames+20+20*g);
+  int base=(g==1 || g==7)?20:0;
+  assert(frame>=kinako_frames+1+base && frame<=kinako_frames+20+base);
  }
  return 0;
 }

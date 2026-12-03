@@ -227,3 +227,13 @@ size_t muse_hatch_unescape(char *s);
 #ifdef __cplusplus
 }
 #endif
+
+#if CONFIG_MUSE_BOARD_ESP_MOSAICO
+#ifdef __cplusplus
+extern "C" {
+#endif
+void muse_hatch_news_begin(void);
+#ifdef __cplusplus
+}
+#endif
+#endif

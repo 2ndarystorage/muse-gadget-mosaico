@@ -176,7 +176,7 @@ esp_err_t muse_settings_init(void)
     load_u8("visual_bg", &s_visual_background);
     load_u8("visual_glasses", &s_visual_glasses);
     s_visual_background %= MUSE_VISUAL_BACKGROUND_COUNT;
-    s_visual_glasses %= 2;
+    s_visual_glasses %= MUSE_VISUAL_GLASSES_COUNT;
 #endif
     if (nvs_get_u8(s_nvs, "wifi_on", &b) == ESP_OK) {
         s.wifi_on = b;
@@ -521,7 +521,7 @@ void muse_settings_set_visual_background(int index)
 }
 void muse_settings_set_visual_glasses(int index)
 {
-    if (index < 0 || index >= 2) return;
+    if (index < 0 || index >= MUSE_VISUAL_GLASSES_COUNT) return;
     LOCKED(s_visual_glasses = index; save_u8("visual_glasses", index));
 }
 bool muse_settings_google_tts_configured(void)

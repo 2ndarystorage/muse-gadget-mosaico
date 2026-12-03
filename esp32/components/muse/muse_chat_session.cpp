@@ -82,6 +82,7 @@ extern "C" {
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
 #include "muse_google_tts.h"
 #include "muse_openai_chat.h"
+#include "muse_news.h"
 #endif
 #include "muse_wifi.h"
 }
@@ -173,6 +174,9 @@ static_assert(MP3_BUF > MP3_POLL_ROOM + MP3_HOLD, "reads would stall with the MP
 
 enum cmd_type_t : uint8_t {
     CMD_CONNECT, CMD_FORGET, CMD_BEGIN, CMD_END, CMD_CANCEL, CMD_TEXT, CMD_TEXT_CANCEL, CMD_WAKE, CMD_INCOMING, CMD_OPTION,
+#if CONFIG_MUSE_BOARD_ESP_MOSAICO
+    CMD_NEWS,
+#endif
 #if CONFIG_MUSE_PHOTO_NOTES
     CMD_PHOTO,
 #endif
@@ -293,6 +297,7 @@ struct turn_t {
     char heard_text[1024];   /* this turn's transcript, from the message.user row */
     bool heard_set;
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
+    bool local_news;
     bool openai_chat;
     bool openai_started;
 #endif
@@ -1085,6 +1090,7 @@ static size_t resample(resampler_t *r, const int16_t *in, size_t n, int16_t *out
 static void turn_reset_streams(void)
 {
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
+    muse_news_cancel();
     muse_google_tts_cancel();
     muse_openai_chat_cancel();
     s_turn.google_tts = false;
@@ -1147,7 +1153,7 @@ static void turn_done(bool complete)
 }
 
 /* Ends any turn in progress and starts a fresh one. False if Hatch can't be reached. */
-static bool turn_start(uint32_t gen, bool text)
+static bool turn_start(uint32_t gen, bool text, bool local = false)
 {
     if (s_turn.phase != P_IDLE) {
         if (s_turn.text) {
@@ -1170,7 +1176,7 @@ static bool turn_start(uint32_t gen, bool text)
     s_turn.text = text;
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
     s_turn.openai_chat = muse_settings_chat_provider() == MUSE_CHAT_OPENAI;
-    if (s_turn.openai_chat && !muse_settings_openai_configured()) {
+    if (!local && s_turn.openai_chat && !muse_settings_openai_configured()) {
         turn_fail("SET OPENAI KEY IN SETTINGS");
         return false;
     }
@@ -1183,7 +1189,7 @@ static bool turn_start(uint32_t gen, bool text)
     s_reply_shown[0] = '\0';
     s_turn.start_us = now_us();
     resampler_init(&s_turn.up, MIC_RATE, DICT_RATE);
-    if (!ensure_connected()) {
+    if (!local && !ensure_connected()) {
         turn_fail(muse_hatch_configured() ? "CAN'T REACH MUSE" : "MUSE NOT SET UP");
         return false;
     }
@@ -2016,6 +2022,11 @@ static void publish_heard_transcript(void)
     ESP_LOGI(TAG, "voice transcript received: %u bytes", (unsigned)strlen(s_turn.heard_text));
     emit(MUSE_HATCH_EV_HEARD, s_turn.heard_text);
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
+    if(!s_turn.openai_chat && strstr(s_turn.heard_text,"ニュース")) {
+        s_turn.local_news=true;s_turn.phase=P_WAIT_REPLY;
+        if(!muse_news_start())turn_fail("ニュース取得を開始できません");
+        return;
+    }
     if (s_turn.openai_chat && !s_turn.openai_started) {
         s_turn.openai_started = true;
         s_turn.last_event_us = now_us();
@@ -2026,6 +2037,9 @@ static void publish_heard_transcript(void)
 
 static void on_event(cJSON *line)
 {
+#if CONFIG_MUSE_BOARD_ESP_MOSAICO
+    if(s_turn.local_news)return;
+#endif
     if (strcmp(cJSON_GetStringValue(cJSON_GetObjectItem(line, "type")) ?: "", "event") != 0) {
         return;   /* the subscription ack */
     }
@@ -2444,6 +2458,24 @@ static void check_turn(void)
         return;
     }
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
+    if (s_turn.local_news) {
+        if (!s_turn.nmsgs) {
+            char reply[TEXT_MAX]; bool failed=false;
+            if (muse_news_read(reply,sizeof(reply),&failed)) {
+                if (failed) {turn_fail(reply);return;}
+                int i=bind_msg("news-headlines",nullptr);
+                if(i<0) {turn_fail("ニュース表示エラー");return;}
+                add_reply_text(i,reply);message_done(i,reply);
+            } else if(t-s_turn.start_us>45*1000000LL) {turn_fail("ニュース取得が時間切れです");return;}
+        } else {
+            bool finished=true;
+            for(int i=0;i<s_turn.nmsgs;i++)
+                if(!s_turn.msgs[i].done || s_turn.msgs[i].tts==TTS_QUEUED || s_turn.msgs[i].tts==TTS_ACTIVE)finished=false;
+            if(finished)turn_done(true);
+            else if(t-s_turn.start_us>TURN_CAP_US)turn_done(false);
+        }
+        return;
+    }
     if (s_turn.openai_chat) {
         char reply[TEXT_MAX];
         bool failed = false;
@@ -2813,6 +2845,16 @@ static void handle(const cmd_t &cmd)
             turn_finish();
         }
         break;
+#if CONFIG_MUSE_BOARD_ESP_MOSAICO
+    case CMD_NEWS:
+        if(cmd.gen==s_gen.load() && turn_start(cmd.gen,false,true)) {
+            s_turn.local_news=true;s_turn.openai_chat=false;
+            s_turn.phase=P_WAIT_REPLY;
+            s_turn.chat_us=s_turn.last_event_us=now_us();
+            if(!muse_news_start())turn_fail("ニュース取得を開始できません");
+        }
+        break;
+#endif
     case CMD_TEXT:
         if (s_turn.phase != P_IDLE && !s_turn.text) {
             muse_hatch_console("error", "BUSY WITH A VOICE TURN", nullptr);
@@ -2913,7 +2955,11 @@ static void hatch_task(void *arg)
          * Resting unconnected, Wi-Fi may nap (muse_wifi_nap): wait for a
          * turn or for waking (CMD_WAKE) instead of watching it. A call
          * wakes it too. */
-        int wait_ms = call_busy() ? 2
+        int wait_ms =
+#if CONFIG_MUSE_BOARD_ESP_MOSAICO
+                      s_turn.local_news && s_turn.phase==P_WAIT_REPLY ? 2 :
+#endif
+                      call_busy() ? 2
                       : !s_connected ? (s_resting ? -1 : 200)
                       : s_turn.phase != P_IDLE ? 2
                       : s_resting ? 500 : 20;
@@ -2935,6 +2981,11 @@ static void hatch_task(void *arg)
         if (muse_settings_chat_provider() == MUSE_CHAT_OPENAI && s_turn.phase == P_IDLE) {
             pending_clear();
             s_incoming = false;
+        }
+#endif
+#if CONFIG_MUSE_BOARD_ESP_MOSAICO
+        if(s_turn.local_news && s_turn.phase==P_WAIT_REPLY) {
+            start_tts();decode();check_turn();continue;
         }
 #endif
         if (!s_connected) {
@@ -3031,6 +3082,7 @@ extern "C" void muse_hatch_start(void)
     cJSON_Hooks hooks = { json_alloc, heap_caps_free };
     cJSON_InitHooks(&hooks);
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
+    muse_news_init();
     muse_google_tts_init();
     muse_openai_chat_init();
 #endif
@@ -3102,6 +3154,15 @@ static muse_chat_fail_t s_last_fail;   /* voice task: muse_chat_turn_failure() *
 extern "C" muse_chat_fail_t muse_chat_turn_failure(void)
 {
     return s_last_fail;
+}
+#endif
+
+#if CONFIG_MUSE_BOARD_ESP_MOSAICO
+extern "C" void muse_hatch_news_begin(void)
+{
+    uint32_t gen=++s_gen;
+    drain_out();
+    post(CMD_NEWS,gen);
 }
 #endif
 

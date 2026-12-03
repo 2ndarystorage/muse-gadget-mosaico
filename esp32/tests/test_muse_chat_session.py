@@ -115,11 +115,20 @@ static bool muse_openai_chat_reply(char *text, size_t capacity, bool *failed) {
     openai_ready=false;*failed=openai_failure;strlcpy(text,"OpenAIのみ",capacity);return true;
 }
 static void muse_openai_chat_status(char *text,size_t capacity) {strlcpy(text,"OpenAI HTTP 401",capacity);}
+static int news_starts;
+static bool news_ready;
+static bool muse_news_start() {news_starts++;return true;}
+static bool muse_news_read(char *text,size_t capacity,bool *failed) {
+    if(!news_ready)return false;
+    news_ready=false;*failed=false;strlcpy(text,"NHKの最新見出し",capacity);return true;
+}
+
 static bool muse_settings_speaker_on() {return true;}
 static bool muse_google_tts_start(const char *) {return false;}
 void mp3dec_init(mp3dec_t *) {}
 #endif
-static bool ensure_connected() { return true; }
+static int connection_attempts;
+static bool ensure_connected() { connection_attempts++;return true; }
 bool muse_hatch_configured() { return true; }
 static void resampler_init(resampler_t *, int, int) {}
 static void on_dictation_end(bool) {}
@@ -972,6 +981,26 @@ int main(int argc, char **argv) {
         assert(fail_events==1 && !strcmp(fail_text,"OpenAI HTTP 401"));
         break;
     }
+    case 109: {
+        chat_provider=1;openai_configured=false;
+        assert(turn_start(10,false,true) && connection_attempts==0);
+        s_turn.local_news=true;s_turn.openai_chat=false;s_turn.phase=P_WAIT_REPLY;
+        s_turn.texts=static_cast<char *>(calloc(MAX_MSGS,TEXT_MAX));assert(s_turn.texts);
+        news_ready=true;check_turn();
+        assert(s_turn.nmsgs==1 && !strcmp(s_turn.texts,"NHKの最新見出し") && !openai_started_count);
+        s_turn.msgs[0].tts=TTS_FINISHED;check_turn();assert(done_events==1 && s_turn.phase==P_IDLE);
+        free(s_turn.texts);s_turn.texts=nullptr;break;
+    }
+    case 110: {
+        s_turn.phase=P_WAIT_REPLY;s_turn.acked=true;
+        strlcpy(s_turn.user_ids[0],"note",sizeof(s_turn.user_ids[0]));
+        cJSON *line=cJSON_Parse(R"({"type":"event","event":"message.user","payload":{"message_id":"note","text":"ニュースを読んで"}})");
+        on_event(line);cJSON_Delete(line);
+        assert(news_starts==1 && s_turn.local_news && !openai_started_count);
+        line=cJSON_Parse(R"({"type":"event","event":"message.assistant","payload":{"message_id":"muse","parent_message_id":"note","text":"未取得の回答"}})");
+        on_event(line);cJSON_Delete(line);assert(s_turn.nmsgs==0);break;
+    }
+
 #endif
 #if CONFIG_MUSE_BOARD_SENSECAP_WATCHER || CONFIG_MUSE_LATEST_REPLY
     case 18: typed_turns_replace_the_review(); break;
@@ -1045,7 +1074,7 @@ int main(int argc, char **argv) {
         self.run_case(100, watcher=True)
 
     def test_mosaico_chatgpt_routes_transcripts_ignores_muse_and_reports_errors(self):
-        for case in [104,105,106,107,108]:
+        for case in [104,105,106,107,108,109,110]:
             result=subprocess.run([str(self.mosaico_binary),str(case)],capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 

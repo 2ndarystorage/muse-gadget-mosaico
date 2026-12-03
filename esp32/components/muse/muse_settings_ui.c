@@ -1257,10 +1257,56 @@ static void on_hatch_token(lv_event_t *e)
     open_text("Device token", "", true, MUSE_TOKEN_MAX, "Empty keeps the current one", on_hatch_token_done, s_hatch);
 }
 
+#if CONFIG_MUSE_BOARD_ESP_MOSAICO
+static lv_obj_t *s_connection_dialog,*s_connection_result;
+static int64_t s_connection_test_us;
+static void connection_dialog_deleted(lv_event_t *e)
+{
+    (void)e;s_connection_dialog=NULL;s_connection_result=NULL;s_connection_test_us=0;
+}
+static void connection_dialog_close(lv_event_t *e)
+{
+    (void)e;if(s_connection_dialog)lv_msgbox_close_async(s_connection_dialog);
+}
+static void connection_test_tick(void)
+{
+    if(!s_connection_test_us || !s_connection_result)return;
+    muse_hatch_status_t h;muse_hatch_status(&h);
+    const char *text=NULL;
+    int64_t elapsed=esp_timer_get_time()-s_connection_test_us;
+    if(h.state==MUSE_HATCH_REACHABLE)text="接続に成功しました。\nMuseと通信できます。";
+    else if(h.state==MUSE_HATCH_NOT_SET)text="Museが未設定です。\nMuseアプリで接続してください。";
+    else if(h.state==MUSE_HATCH_OFFLINE)text="Wi-Fiに接続されていません。";
+    else if(h.state==MUSE_HATCH_UNREACHABLE || elapsed>25000000)text="接続できませんでした。\nWi-FiとMuseの接続設定を確認してください。";
+    if(text) {lv_label_set_text(s_connection_result,text);s_connection_test_us=0;}
+}
+#endif
 static void on_hatch_test(lv_event_t *e)
 {
     (void)e;
+#if CONFIG_MUSE_BOARD_ESP_MOSAICO
+    if(s_connection_dialog)lv_msgbox_close(s_connection_dialog);
+    s_connection_dialog=lv_msgbox_create(NULL);
+    lv_obj_set_width(s_connection_dialog,440);
+    lv_obj_set_style_bg_color(s_connection_dialog,lv_color_hex(0x181c30),0);
+    lv_obj_set_style_text_font(s_connection_dialog,&muse_font_jp_28,0);
+    lv_obj_set_style_text_color(s_connection_dialog,lv_color_hex(0xffffff),0);
+    lv_obj_t *title=lv_msgbox_add_title(s_connection_dialog,"接続確認");
+    lv_obj_set_style_text_font(title,&muse_font_jp_28,0);
+    s_connection_result=lv_msgbox_add_text(s_connection_dialog,"接続を確認しています…");
+    lv_obj_set_style_text_font(s_connection_result,&muse_font_jp_28,0);
+    lv_obj_set_width(s_connection_result,400);
+    lv_label_set_long_mode(s_connection_result,LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_t *close=lv_msgbox_add_footer_button(s_connection_dialog,"閉じる");
+    lv_obj_set_style_text_font(lv_obj_get_child(close,0),&muse_font_jp_28,0);
+    lv_obj_add_event_cb(close,connection_dialog_close,LV_EVENT_CLICKED,NULL);
+    lv_obj_add_event_cb(s_connection_dialog,connection_dialog_deleted,LV_EVENT_DELETE,NULL);
+    s_connection_test_us=esp_timer_get_time();
+#endif
     muse_hatch_test();
+#if CONFIG_MUSE_BOARD_ESP_MOSAICO
+    connection_test_tick();
+#endif
 }
 
 /* Two taps within a few seconds: this wipes Wi-Fi and the Muse app pairing. */
@@ -1558,6 +1604,10 @@ static void tick_ai(void)
     set_text(s_ai_status, s_ai_key_error ? "OpenAI key save failed" : s_ai_model_error ? "Invalid model or save failed" :
              s_google_tts_key_error ? "Google key save failed" : status);
 }
+static void on_news_read(lv_event_t *e)
+{
+    (void)e;if(muse_voice_news())muse_ui_show_face();
+}
 static void build_ai_page(lv_obj_t *tile)
 {
     lv_obj_t *list;
@@ -1569,6 +1619,8 @@ static void build_ai_page(lv_obj_t *tile)
     row(list, NULL, "OpenAI model", &s_ai_model_value, on_ai_model, NULL);
     row(list, NULL, "Google TTS key", &s_ai_google_key_value, on_google_tts_key, NULL);
     row(list, NULL, "New ChatGPT chat", NULL, on_ai_clear, NULL);
+    row(list, LV_SYMBOL_LIST, "ニュースを読む", NULL, on_news_read, NULL);
+    note(list,"AIを使わずNHKの最新見出し3件を取得します。音声は選択した読み上げサービスを使用します。");
     note(list, "ChatGPT uses OpenAI API billing. TTS uses AI-generated voices. Speaker must be on to hear speech.");
     s_ai_status = note(list, "");
     tick_ai();
@@ -2054,6 +2106,9 @@ static void bench_open_pending(void)
 void muse_settings_ui_tick(bool visible)
 {
     static bool was_visible;
+#if CONFIG_MUSE_BOARD_ESP_MOSAICO
+    connection_test_tick();
+#endif
 #if LV_USE_SNAPSHOT
     if (visible) {
         bench_open_pending();

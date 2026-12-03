@@ -103,6 +103,23 @@ static esp_err_t audio_test(const esp_iris_rpc_request_t *request, uint8_t *resp
 }
 
 
+/* USB operations for deterministic news playback and its TTS selection. */
+static esp_err_t news_control(const esp_iris_rpc_request_t *request,uint8_t *response,
+                              size_t capacity,size_t *size,void *ctx)
+{
+    *size=0;
+    static const char ack[]={"{\"accepted\":true}"};
+    if(capacity<sizeof(ack)-1)return ESP_ERR_NO_MEM;
+    if(ctx) {
+        if(!request->payload || request->payload_size!=1 || request->payload[0]>MUSE_TTS_NONE)return ESP_ERR_INVALID_ARG;
+        muse_settings_set_tts_provider(request->payload[0]);
+    } else {
+        if(request->payload_size)return ESP_ERR_INVALID_ARG;
+        if(!muse_voice_news())return ESP_ERR_INVALID_STATE;
+    }
+    memcpy(response,ack,sizeof(ack)-1);*size=sizeof(ack)-1;return ESP_OK;
+}
+
 /* Raw UTF-8/ASCII key in, acknowledgement only out. Never echo credentials. */
 static esp_err_t google_tts_key_set(const esp_iris_rpc_request_t *request, uint8_t *response,
                                    size_t capacity, size_t *size, void *ctx)
@@ -150,5 +167,7 @@ void muse_mosaico_iris_start(void)
     ESP_ERROR_CHECK_WITHOUT_ABORT(esp_iris_rpc_register(0x4d41, 3, google_tts_key_set, NULL));
     ESP_ERROR_CHECK_WITHOUT_ABORT(esp_iris_rpc_register(0x4d41, 4, google_tts_key_set, (void *)1));
     ESP_ERROR_CHECK_WITHOUT_ABORT(esp_iris_rpc_register(0x4d41, 5, google_tts_key_set, (void *)2));
+    ESP_ERROR_CHECK_WITHOUT_ABORT(esp_iris_rpc_register(0x4d41, 6, news_control, NULL));
+    ESP_ERROR_CHECK_WITHOUT_ABORT(esp_iris_rpc_register(0x4d41, 7, news_control, (void *)1));
     iris_ota_support_start();
 }

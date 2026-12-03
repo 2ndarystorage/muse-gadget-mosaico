@@ -1710,6 +1710,15 @@ static void note_toggled(bool on)
 #endif
 }
 
+#if CONFIG_MUSE_BOARD_ESP_MOSAICO
+static atomic_bool s_news_requested;
+bool muse_voice_news(void)
+{
+    if(muse_state_mode(NULL)!=MUSE_MODE_IDLE || muse_voice_in_call())return false;
+    atomic_store(&s_news_requested,true);muse_state_poke();return true;
+}
+#endif
+
 static void voice_task(void *arg)
 {
     bool pending_down = false;
@@ -1786,6 +1795,16 @@ static void voice_task(void *arg)
                 muse_wakeword_set_playback(false);
                 pre_reset();
             }
+#if CONFIG_MUSE_BOARD_ESP_MOSAICO
+            if(atomic_exchange(&s_news_requested,false)) {
+                muse_state_set_asleep(false);muse_wifi_power(MUSE_WIFI_FULL);
+                muse_hatch_news_begin();bool delivered=false;
+                pending_down=hatch_reply(&delivered,"ニュースを取得中…");
+                pre_reset();
+                if(!pending_down && muse_state_mode(NULL)!=MUSE_MODE_IDLE)go_idle("");
+                continue;
+            }
+#endif
             /* A press goes first (a waking one too: it may only wake Muse). */
             muse_input_event_t next;
             if (xQueuePeek(s_queue, &next, 0) != pdTRUE && muse_hatch_incoming()) {

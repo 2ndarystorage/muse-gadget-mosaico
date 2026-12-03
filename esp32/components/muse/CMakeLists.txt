@@ -104,7 +104,7 @@ if(CONFIG_MUSE_ENABLED)
     # default is in avatar/ at the top of the project.
     file(GLOB custom_avatar CONFIGURE_DEPENDS "${COMPONENT_DIR}/avatar/muse_pixel.c")
     if(CONFIG_MUSE_BOARD_ESP_MOSAICO)
-        list(APPEND srcs "kinako/muse_pixel.c" "muse_google_tts.c" "muse_openai_chat.c")
+        list(APPEND srcs "kinako/muse_pixel.c" "muse_google_tts.c" "muse_openai_chat.c" "muse_news.c")
     elseif(custom_avatar)
         message(STATUS "Custom avatar: components/muse/avatar/muse_pixel.c")
         list(APPEND srcs "avatar/muse_pixel.c")
