@@ -24,6 +24,7 @@ class VisualsTest(unittest.TestCase):
         src=ASSETS/'muse_pixel.c'
         program=r'''
 #include <assert.h>
+#include <string.h>
 #include "RENDERER"
 static int glasses, theme;
 int muse_settings_visual_glasses(void) {return glasses;}
@@ -55,6 +56,13 @@ int main(void) {
   glasses=g;p.mode=m;p.mode_t=t;p.t=t;muse_pixel_render(&p);
   int base=(g==1 || g==7)?20:0;
   assert(frame>=kinako_frames+1+base && frame<=kinako_frames+20+base);
+ }
+ uint16_t legacy[192*192],plain[192*192];
+ muse_pixel_set_size(192);p.mode=MUSE_MODE_IDLE;p.mode_t=0;
+ for(int old=7;old<=8;old++) {
+  glasses=old;muse_pixel_render(&p);muse_pixel_scale(legacy,192,0,191,0,191);
+  glasses=old==7?1:0;muse_pixel_render(&p);muse_pixel_scale(plain,192,0,191,0,191);
+  assert(memcmp(legacy,plain,sizeof(plain))==0);
  }
  return 0;
 }

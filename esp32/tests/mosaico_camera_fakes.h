@@ -141,6 +141,10 @@ struct v4l2_ext_controls { uint32_t ctrl_class, count; struct v4l2_ext_control *
 #define V4L2_CTRL_CLASS_ESP_CAM_IOCTL 0x00a70000
 
 /* esp_cam_sensor's ID and register commands */
+#define VIDIOC_G_SENSOR_FMT 90
+#define VIDIOC_S_SENSOR_FMT 91
+#define ESP_CAM_SENSOR_IOC_SW_RESET 0x109
+typedef struct { int unused; } esp_cam_sensor_format_t;
 #define ESP_CAM_SENSOR_IOC_G_CHIP_ID 0x106
 #define ESP_CAM_SENSOR_IOC_S_REG     0x107
 #define ESP_CAM_SENSOR_IOC_G_REG     0x108

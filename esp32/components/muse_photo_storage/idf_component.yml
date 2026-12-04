@@ -1,0 +1,3 @@
+dependencies:
+  joltwallet/littlefs: "==1.23.3"
+  espressif/spi_nand_flash: "==1.5.0"

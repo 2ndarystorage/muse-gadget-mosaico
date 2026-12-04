@@ -52,6 +52,7 @@ void muse_pixel_render(const muse_pose_t *pose)
     }
     pose_id=id;
     outfit=(unsigned)muse_settings_visual_glasses();
+    if(outfit>=7)outfit=outfit==7?1:0;
     if(outfit>=MUSE_VISUAL_GLASSES_COUNT)outfit=0;
     id+=20*(outfit==1 || outfit==7);
 
@@ -86,17 +87,6 @@ void muse_pixel_scale(uint16_t *dst, int stride, int x0, int x1, int y0, int y1)
             unsigned point=map[y]*EDGE+map[x];
             bool lens=(kinako_lens_pixels[pose_id][point/8]>>(point%8))&1;
             uint16_t color=index ? (outfit>=2 && outfit<=6 && lens?lens_palette[index]:frame->palette[index]) : background->palette[bg[x*120/size]];
-            if(outfit>=7) {
-                const short *a=kinako_head_anchors[pose_id];
-                int dx=(int)map[x]-a[0],dy=(int)map[y]-a[1],rx=a[2],ry=a[3];
-                int ellipse=dx*dx*ry*ry+dy*dy*rx*rx,outer=rx*rx*ry*ry;
-                int innerx=rx-5,innery=ry-5;
-                bool band=dy<0 && ellipse<=outer && dx*dx*innery*innery+dy*dy*innerx*innerx>=innerx*innerx*innery*innery;
-                int side=dx<0?-dx:dx;
-                bool cup=side>=rx-7 && side<=rx+3 && dy>=-8 && dy<=18;
-                if(band || cup)color=cup?0x2948:0x18c4;
-                if(cup && side>=rx-3 && side<=rx && dy>=-3 && dy<=11)color=outfit==7?0x64bf:0xfd03;
-            }
             dst[x-x0]=color;
         }
     }

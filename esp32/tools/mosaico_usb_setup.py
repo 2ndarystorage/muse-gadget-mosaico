@@ -35,7 +35,7 @@ class Device:
             result=KEYTOOL.invoke(self.main,self.tools,['device-status','--device-id',self.device_id])
             KEYTOOL.check_device(result['device'])
             op=data.get('op')
-            if op not in ('status','scan','test','set','camera'):raise RuntimeError('操作を確認してください。')
+            if op not in ('status','scan','test','set','camera','gallery','gallery_close'):raise RuntimeError('操作を確認してください。')
             sdk=data.pop('sdk_token',None)
             if sdk is not None and op!='set':raise RuntimeError('トークンの保存操作を確認してください。')
             if sdk is not None and not (isinstance(sdk,str) and len(sdk)==48 and sdk.startswith('mgst_') and all(c.isascii() and(c.isalnum() or c in '_-') for c in sdk)):

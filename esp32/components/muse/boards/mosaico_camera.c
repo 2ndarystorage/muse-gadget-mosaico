@@ -26,6 +26,9 @@
  */
 #include "mosaico_camera.h"
 #include "camera.h"
+#ifndef MOSAICO_CAMERA_HOST_TEST
+#include "muse_photo_album.h"
+#endif
 
 #include <fcntl.h>
 #include <stdlib.h>
@@ -281,6 +284,12 @@ static esp_err_t open_camera(void)
     s_sc101iot = sensor_ctrl(VIDIOC_G_EXT_CTRLS, ESP_CAM_SENSOR_IOC_G_CHIP_ID, &id, sizeof(id)) == 0
                  && id.pid == SC101IOT_PID;
     if (s_sc101iot) {
+        /* The sensor can survive a retained recovery update. Reset it before
+         * replaying its table, even when the selected format is unchanged. */
+        esp_cam_sensor_format_t sensor_format={0};int reset=0;
+        ESP_GOTO_ON_FALSE(ioctl(s_fd,VIDIOC_G_SENSOR_FMT,&sensor_format)==0,ESP_FAIL,fail,TAG,"sensor format");
+        ESP_GOTO_ON_FALSE(sensor_ctrl(VIDIOC_S_EXT_CTRLS,ESP_CAM_SENSOR_IOC_SW_RESET,&reset,sizeof(reset))==0,ESP_FAIL,fail,TAG,"sensor reset");
+        ESP_GOTO_ON_FALSE(ioctl(s_fd,VIDIOC_S_SENSOR_FMT,&sensor_format)==0,ESP_FAIL,fail,TAG,"restore sensor format");
         ESP_GOTO_ON_ERROR(output(RESET,1,false),fail,TAG,"release camera reset");
         /* PCLK delay 0, as Espressif's mosaico_module_camera sets it: with the
          * init table's 3, the stream stalled after the flash in the dark. */
@@ -516,6 +525,9 @@ bool mosaico_camera_capture(char **jpeg_base64, const char **error)
                                                  : "camera capture failed";
         return false;
     }
+#ifndef MOSAICO_CAMERA_HOST_TEST
+    muse_photo_album_capture(frame.jpeg,frame.len);
+#endif
     size_t cap = (frame.len + 2) / 3 * 4 + 1, len = 0;
     *jpeg_base64 = heap_caps_malloc(cap, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (*jpeg_base64 && mbedtls_base64_encode((unsigned char *)*jpeg_base64, cap, &len,

@@ -52,6 +52,9 @@
 #endif
 #include "muse_pixel.h"
 #include "muse_settings.h"
+#if CONFIG_MUSE_BOARD_ESP_MOSAICO
+#include "muse_photo_album.h"
+#endif
 #include "muse_settings_ui.h"
 #include "muse_state.h"
 #include "muse_text.h"
@@ -510,7 +513,7 @@ static void mosaico_plate(lv_obj_t *obj)
     lv_obj_set_style_radius(obj, 6, 0);
 }
 
-static lv_obj_t *s_visual_glasses_button,*s_visual_headphones;
+static lv_obj_t *s_visual_glasses_button;
 static void on_visual_background(lv_event_t *event)
 {
     (void)event;
@@ -535,6 +538,8 @@ static void on_visual_camera(lv_event_t *event)
     (void)event;muse_voice_camera();
 }
 
+static void on_visual_folder(lv_event_t *event){(void)event;muse_photo_album_open();}
+
 static void build_visual_buttons(lv_obj_t *face)
 {
     lv_obj_t *camera=lv_button_create(face);
@@ -543,6 +548,13 @@ static void build_visual_buttons(lv_obj_t *face)
     lv_obj_add_event_cb(camera,on_visual_camera,LV_EVENT_CLICKED,NULL);
     lv_obj_t *camera_label=make_label(camera,&muse_font_jp_ui_16,0xffffff);
     lv_label_set_text(camera_label,"カメラ");lv_obj_center(camera_label);
+
+    lv_obj_t *folder=lv_button_create(face);
+    lv_obj_remove_style_all(folder);lv_obj_set_size(folder,56,52);
+    lv_obj_align(folder,LV_ALIGN_BOTTOM_LEFT,240,-14);mosaico_plate(folder);
+    lv_obj_add_event_cb(folder,on_visual_folder,LV_EVENT_CLICKED,NULL);
+    lv_obj_t *folder_icon=make_label(folder,&lv_font_montserrat_28,0xffffff);
+    lv_label_set_text(folder_icon,LV_SYMBOL_DIRECTORY);lv_obj_center(folder_icon);
 
     for (int i = 0; i < 3; i++) {
         lv_obj_t *button = lv_button_create(face);
@@ -578,15 +590,7 @@ static void build_visual_buttons(lv_obj_t *face)
             lv_obj_set_style_bg_color(bridge, lv_color_hex(0xf3e7cb), 0);
             lv_obj_set_style_bg_opa(bridge, LV_OPA_COVER, 0);
             lv_obj_center(bridge);
-            s_visual_headphones=lv_obj_create(button);
-            lv_obj_remove_style_all(s_visual_headphones);
-            lv_obj_remove_flag(s_visual_headphones,LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
-            lv_obj_set_size(s_visual_headphones,42,29);
-            lv_obj_set_style_radius(s_visual_headphones,14,0);
-            lv_obj_set_style_border_width(s_visual_headphones,3,0);
-            lv_obj_set_style_border_color(s_visual_headphones,lv_color_hex(0xb8c8e4),0);
-            lv_obj_set_style_border_side(s_visual_headphones,LV_BORDER_SIDE_TOP|LV_BORDER_SIDE_LEFT|LV_BORDER_SIDE_RIGHT,0);
-            lv_obj_align(s_visual_headphones,LV_ALIGN_TOP_MID,0,2);
+
         }
     }
 }
@@ -1924,6 +1928,7 @@ static void build_screen(void)
     build_answer(face, ring_in);
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
     build_visual_buttons(face);
+    muse_photo_album_build(face,s_canvas);
 #endif
 }
 
@@ -2825,7 +2830,7 @@ static void frame_tick(lv_timer_t *timer)
         static const uint32_t colors[]={0xf18a34,0x171b25,0x348bdf,0x36ab75,0x9560ca,0xe462a7,0x9bb8c4,0x171b25,0xf18a34};
         unsigned next=(muse_settings_visual_glasses()+1)%MUSE_VISUAL_GLASSES_COUNT;
         uint32_t color=colors[next];
-        if(s_visual_headphones)lv_obj_set_flag(s_visual_headphones,LV_OBJ_FLAG_HIDDEN,next<7);
+
         for (int i = 0; i < 2; i++)
             lv_obj_set_style_bg_color(lv_obj_get_child(s_visual_glasses_button, i), lv_color_hex(color), 0);
     }
@@ -2836,6 +2841,9 @@ static void frame_tick(lv_timer_t *timer)
     }
     (void)timer;
     image_sync();
+#if CONFIG_MUSE_BOARD_ESP_MOSAICO
+    muse_photo_album_tick();
+#endif
     float mode_t;
     muse_mode_t mode = muse_state_mode(&mode_t);
     float now = (float)esp_timer_get_time() / 1e6f;
@@ -2884,7 +2892,11 @@ static void frame_tick(lv_timer_t *timer)
         image_hide_locked();
         return;   /* the menu covers the face */
     }
-    if (s_image_dsc.data) {
+    if (s_image_dsc.data
+#if CONFIG_MUSE_BOARD_ESP_MOSAICO
+        || muse_photo_album_visible()
+#endif
+    ) {
         return;   /* the image covers the face */
     }
     if (s_tv && lv_obj_get_scroll_x(s_tv) !=

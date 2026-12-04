@@ -138,7 +138,7 @@ if(CONFIG_MUSE_ENABLED)
     elseif(CONFIG_MUSE_BOARD_ESP_MOSAICO)
         list(APPEND srcs "boards/board_esp_mosaico.c" "boards/muse_lcd_bands.c")
         if(CONFIG_MUSE_MOSAICO_CAMERA)
-            list(APPEND srcs "boards/mosaico_camera.c")
+            list(APPEND srcs "boards/mosaico_camera.c" "muse_photo_album.c" "muse_photo_files.c")
         endif()
     elseif(CONFIG_MUSE_BOARD_DFROBOT_UNIHIKER_K10)
         list(APPEND srcs "boards/board_dfrobot_unihiker_k10.c")
@@ -271,7 +271,7 @@ endif()
 # The Mosaico camera's JPEG encoder and PPA; Kconfig is not loaded yet when
 # requirements expand.
 if(IDF_TARGET STREQUAL "esp32s31")
-    list(APPEND muse_priv_requires esp_driver_jpeg esp_driver_ppa)
+    list(APPEND muse_priv_requires esp_driver_jpeg esp_driver_ppa muse_photo_storage)
 endif()
 list(APPEND muse_priv_requires muse_wakeword)   # registers empty unless MUSE_WAKEWORD_ENABLE
 

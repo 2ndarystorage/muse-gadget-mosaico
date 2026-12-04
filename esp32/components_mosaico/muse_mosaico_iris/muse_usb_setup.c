@@ -12,6 +12,9 @@
 #include "muse_chat.h"
 #include "muse_voice.h"
 #include "muse_openai_chat.h"
+#if CONFIG_MUSE_MOSAICO_CAMERA
+#include "muse_photo_album.h"
+#endif
 #include "muse_wakeword_glue.h"
 
 static bool plain(const cJSON *j,size_t max,bool empty)
@@ -51,6 +54,9 @@ static cJSON *status(void)
     cJSON_AddNumberToObject(out,"setup_version",1);
 #if CONFIG_MUSE_MOSAICO_CAMERA
     cJSON_AddBoolToObject(out,"camera_enabled",true);
+    cJSON_AddNumberToObject(out,"photo_count",muse_photo_album_count());
+    cJSON_AddBoolToObject(out,"photo_saved",muse_photo_album_saved());
+    cJSON_AddBoolToObject(out,"photo_visible",muse_photo_album_visible());
 #else
     cJSON_AddBoolToObject(out,"camera_enabled",false);
 #endif
@@ -167,6 +173,12 @@ esp_err_t muse_usb_setup_rpc(const esp_iris_rpc_request_t *request,uint8_t *resp
         esp_err_t scan=muse_wifi_scan();out=cJSON_CreateObject();
         cJSON_AddBoolToObject(out,"accepted",scan==ESP_OK || muse_wifi_scanning());
     }
+#if CONFIG_MUSE_MOSAICO_CAMERA
+    else if(!strcmp(op->valuestring,"gallery") || !strcmp(op->valuestring,"gallery_close")) {
+        if(!strcmp(op->valuestring,"gallery"))muse_photo_album_open();else muse_photo_album_close();
+        out=cJSON_CreateObject();cJSON_AddBoolToObject(out,"accepted",true);
+    }
+#endif
     else if(!strcmp(op->valuestring,"camera")) {out=cJSON_CreateObject();cJSON_AddBoolToObject(out,"accepted",muse_voice_camera());}
     else if(!strcmp(op->valuestring,"test")) {muse_hatch_test();out=cJSON_CreateObject();cJSON_AddBoolToObject(out,"accepted",true);}
     else if(!strcmp(op->valuestring,"set")) {

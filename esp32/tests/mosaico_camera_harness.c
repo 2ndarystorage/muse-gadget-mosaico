@@ -208,6 +208,7 @@ int fake_ioctl(int fd, unsigned long request, void *arg)
         struct v4l2_ext_control *c = cs->controls;
         assert(cs->ctrl_class == V4L2_CTRL_CLASS_ESP_CAM_IOCTL && cs->count == 1);
         esp_cam_sensor_reg_val_t *r = (esp_cam_sensor_reg_val_t *)c->p_u8;
+        if(c->id==ESP_CAM_SENSOR_IOC_SW_RESET){return 0;}
         if (c->id == ESP_CAM_SENSOR_IOC_G_CHIP_ID) {
             assert(request == VIDIOC_G_EXT_CTRLS && c->size == sizeof(esp_cam_sensor_id_t));
             ((esp_cam_sensor_id_t *)c->p_u8)->pid = pid;

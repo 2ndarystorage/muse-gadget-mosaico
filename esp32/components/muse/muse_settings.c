@@ -176,6 +176,8 @@ esp_err_t muse_settings_init(void)
     load_u8("visual_bg", &s_visual_background);
     load_u8("visual_glasses", &s_visual_glasses);
     s_visual_background %= MUSE_VISUAL_BACKGROUND_COUNT;
+    if(s_visual_glasses==7)s_visual_glasses=1;
+    else if(s_visual_glasses>=8)s_visual_glasses=0;
     s_visual_glasses %= MUSE_VISUAL_GLASSES_COUNT;
 #endif
     if (nvs_get_u8(s_nvs, "wifi_on", &b) == ESP_OK) {

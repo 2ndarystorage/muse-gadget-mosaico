@@ -129,7 +129,7 @@ void muse_settings_openai_key(char *out, size_t size);
 bool muse_settings_set_openai_key(const char *key);
 void muse_settings_openai_model(char *out, size_t size);
 bool muse_settings_set_openai_model(const char *model);
-enum { MUSE_VISUAL_BACKGROUND_COUNT = 9, MUSE_VISUAL_GLASSES_COUNT = 9 };
+enum { MUSE_VISUAL_BACKGROUND_COUNT = 9, MUSE_VISUAL_GLASSES_COUNT = 7 };
 int muse_settings_visual_background(void);
 int muse_settings_visual_glasses(void);
 void muse_settings_set_visual_background(int index);
