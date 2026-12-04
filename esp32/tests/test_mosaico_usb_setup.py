@@ -43,6 +43,8 @@ int muse_wifi_scan(void);
 typedef struct{int state;char detail[48],vm_id[64];}muse_hatch_status_t;
 void muse_hatch_status(muse_hatch_status_t*);
 void muse_hatch_test(void);
+bool muse_voice_camera(void);
+void muse_openai_chat_status(char*,size_t);
 bool muse_settings_set_openai_key(const char*);
 bool muse_settings_set_google_tts_key(const char*);
 esp_err_t muse_settings_set_hatch_token(const char*,bool);
@@ -87,6 +89,8 @@ int muse_wifi_scan_results(muse_wifi_ap_t*a,int n,uint32_t*g){(void)a;(void)n;*g
 int muse_wifi_scan(void){return ESP_OK;}
 void muse_hatch_status(muse_hatch_status_t*h){memset(h,0,sizeof(*h));h->state=4;}
 void muse_hatch_test(void){changes++;}
+bool muse_voice_camera(void){return true;}
+void muse_openai_chat_status(char*s,size_t n){snprintf(s,n,"Ready");}
 bool muse_settings_set_openai_key(const char*s){assert(!strcmp(s,"test-openai"));changes++;return save_ok;}
 bool muse_settings_set_google_tts_key(const char*s){(void)s;changes++;return true;}
 esp_err_t muse_settings_set_hatch_token(const char*s,bool b){(void)s;assert(!b);changes++;return ESP_OK;}
@@ -121,7 +125,7 @@ class USBSetupTest(unittest.TestCase):
  def test_validation_secret_redaction_and_writes(self):
   with tempfile.TemporaryDirectory() as tmp:
    d=Path(tmp);(d/'fakes.h').write_text(FAKES)
-   for name in ['esp_iris.h','muse_settings.h','muse_wifi.h','muse_link.h','muse_chat.h','muse_wakeword_glue.h','mbedtls/platform_util.h']:
+   for name in ['esp_iris.h','muse_settings.h','muse_wifi.h','muse_link.h','muse_chat.h','muse_voice.h','muse_openai_chat.h','muse_wakeword_glue.h','mbedtls/platform_util.h']:
     p=d/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text('#include "fakes.h"\n')
    (d/'h.c').write_text(HARNESS);component=ROOT/'components_mosaico/muse_mosaico_iris';cjson=ROOT/'managed_components/espressif__cjson/cJSON'
    build=subprocess.run(['cc','-std=gnu11','-Wall','-Wextra','-Werror','-Wno-deprecated-declarations','-fsanitize=address,undefined','-I'+str(d),'-I'+str(component),'-I'+str(cjson),str(d/'h.c'),str(component/'muse_usb_setup.c'),str(cjson/'cJSON.c'),'-lm','-o',str(d/'run')],capture_output=True,text=True)

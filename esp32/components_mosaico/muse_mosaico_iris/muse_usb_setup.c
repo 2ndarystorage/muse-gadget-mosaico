@@ -10,6 +10,8 @@
 #include "muse_wifi.h"
 #include "muse_link.h"
 #include "muse_chat.h"
+#include "muse_voice.h"
+#include "muse_openai_chat.h"
 #include "muse_wakeword_glue.h"
 
 static bool plain(const cJSON *j,size_t max,bool empty)
@@ -47,6 +49,13 @@ static cJSON *status(void)
     char model[64],host[MUSE_HOST_MAX+1],vm[MUSE_VM_MAX+1];
     muse_settings_openai_model(model,sizeof(model));muse_settings_hatch_host(host);muse_settings_hatch_vm(vm);
     cJSON_AddNumberToObject(out,"setup_version",1);
+#if CONFIG_MUSE_MOSAICO_CAMERA
+    cJSON_AddBoolToObject(out,"camera_enabled",true);
+#else
+    cJSON_AddBoolToObject(out,"camera_enabled",false);
+#endif
+    char ai_status[96];muse_openai_chat_status(ai_status,sizeof(ai_status));
+    cJSON_AddStringToObject(out,"ai_status",ai_status);
     cJSON_AddNumberToObject(out,"wifi_state",w.state);
     cJSON_AddStringToObject(out,"ssid",w.ssid);cJSON_AddStringToObject(out,"ip",w.ip);
     cJSON_AddStringToObject(out,"wifi_detail",w.detail);
@@ -158,6 +167,7 @@ esp_err_t muse_usb_setup_rpc(const esp_iris_rpc_request_t *request,uint8_t *resp
         esp_err_t scan=muse_wifi_scan();out=cJSON_CreateObject();
         cJSON_AddBoolToObject(out,"accepted",scan==ESP_OK || muse_wifi_scanning());
     }
+    else if(!strcmp(op->valuestring,"camera")) {out=cJSON_CreateObject();cJSON_AddBoolToObject(out,"accepted",muse_voice_camera());}
     else if(!strcmp(op->valuestring,"test")) {muse_hatch_test();out=cJSON_CreateObject();cJSON_AddBoolToObject(out,"accepted",true);}
     else if(!strcmp(op->valuestring,"set")) {
         if(!validate(root))err=ESP_ERR_INVALID_ARG;

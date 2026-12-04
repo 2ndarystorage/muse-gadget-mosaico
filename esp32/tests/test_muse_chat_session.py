@@ -107,6 +107,7 @@ static bool openai_configured = true, openai_ready, openai_failure;
 static char openai_input[1024];
 static int muse_settings_chat_provider() { return chat_provider; }
 static bool muse_settings_openai_configured() { return openai_configured; }
+[[maybe_unused]] static bool muse_openai_vision_start() {openai_started_count++;return true;}
 static bool muse_openai_chat_start(const char *text) {
     openai_started_count++; strlcpy(openai_input,text,sizeof(openai_input)); return true;
 }
@@ -981,6 +982,15 @@ int main(int argc, char **argv) {
         assert(fail_events==1 && !strcmp(fail_text,"OpenAI HTTP 401"));
         break;
     }
+    case 111: {
+        s_turn.phase=P_WAIT_REPLY;s_turn.acked=true;
+        strlcpy(s_turn.user_ids[0],"note",sizeof(s_turn.user_ids[0]));
+        cJSON *line=cJSON_Parse(R"({"type":"event","event":"message.user","payload":{"message_id":"note","text":"何が見える？"}})");
+        on_event(line);cJSON_Delete(line);
+        assert(s_turn.local_camera && s_turn.openai_started && openai_started_count==1 && !news_starts);
+        line=cJSON_Parse(R"({"type":"event","event":"message.assistant","payload":{"message_id":"muse","parent_message_id":"note","text":"画像なしの回答"}})");
+        on_event(line);cJSON_Delete(line);assert(s_turn.nmsgs==0);break;
+    }
     case 109: {
         chat_provider=1;openai_configured=false;
         assert(turn_start(10,false,true) && connection_attempts==0);
@@ -1074,7 +1084,7 @@ int main(int argc, char **argv) {
         self.run_case(100, watcher=True)
 
     def test_mosaico_chatgpt_routes_transcripts_ignores_muse_and_reports_errors(self):
-        for case in [104,105,106,107,108,109,110]:
+        for case in [104,105,106,107,108,109,110,111]:
             result=subprocess.run([str(self.mosaico_binary),str(case)],capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 

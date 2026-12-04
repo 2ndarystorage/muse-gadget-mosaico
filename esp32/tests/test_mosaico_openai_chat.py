@@ -22,6 +22,8 @@ class OpenAIChatTest(unittest.TestCase):
         harness=harness.replace(old,'assert(!strcmp(cfg->url,"https://api.openai.com/v1/responses"));')
         harness=harness.replace('static int provider;','static int provider __attribute__((unused));')
         harness+='''
+static int captures;static bool camera_missing,cancel_camera;
+bool mosaico_camera_capture(char **jpeg,const char **error) {captures++;if(camera_missing){*jpeg=NULL;*error="no camera";return false;}*jpeg=strdup("/9j/2Q==");*error=NULL;if(cancel_camera){cancel_camera=false;muse_openai_chat_cancel();}return true;}
 #include "muse_news.h"
 static int news_fetches;
 bool muse_news_fetch(muse_news_result_t *r) {memset(r,0,sizeof(*r));r->count=1;strcpy(r->items[0].title,"Live headline");strcpy(r->items[0].link,"https://example.com/news");news_fetches++;return true;}
@@ -65,6 +67,22 @@ int main(void) {
  assert(muse_openai_chat_start("bad tool"));run_worker();
  assert(muse_openai_chat_reply(text,sizeof(text),&failed) && failed && news_fetches==1);
  muse_openai_chat_clear();
+ response=valid;
+ assert(muse_openai_chat_start("private prior chat"));run_worker();assert(muse_openai_chat_reply(text,sizeof(text),&failed) && !failed);
+ response="{\\"output\\":[{\\"type\\":\\"message\\",\\"content\\":[{\\"type\\":\\"output_text\\",\\"text\\":\\"画像の説明\\"}]}]}";
+ assert(muse_openai_vision_start());run_worker();
+ assert(captures==1 && strstr(request_body,"input_image") && strstr(request_body,"data:image/jpeg;base64,/9j/2Q=="));
+ assert(!strstr(request_body,"private prior chat") && !strstr(request_body,"get_news_headlines"));
+ assert(muse_openai_chat_reply(text,sizeof(text),&failed) && !failed && !strcmp(text,"画像の説明"));
+ response=valid;assert(muse_openai_chat_start("after image"));run_worker();
+ assert(!strstr(request_body,"画像の説明") && !strstr(request_body,"input_image"));
+ assert(muse_openai_chat_reply(text,sizeof(text),&failed) && !failed);
+ camera_missing=true;assert(muse_openai_vision_start());run_worker();
+ assert(muse_openai_chat_reply(text,sizeof(text),&failed) && failed);camera_missing=false;
+ cancel_camera=true;assert(muse_openai_vision_start());run_worker();
+ assert(!muse_openai_chat_reply(text,sizeof(text),&failed));
+ configured=false;assert(!muse_openai_vision_start());configured=true;
+ muse_openai_chat_clear();
  puts("OpenAI partial I/O, history, reset, refusal and cancellation passed");
  return 0;
 }
@@ -73,9 +91,10 @@ int main(void) {
             d=Path(directory);(d/'fakes.h').write_text(FAKES)
             for name in ['esp_err.h','esp_crt_bundle.h','esp_heap_caps.h','esp_http_client.h','esp_log.h',
                          'freertos/FreeRTOS.h','freertos/queue.h','freertos/semphr.h','freertos/task.h',
-                         'mbedtls/platform_util.h']:
+                         'mbedtls/platform_util.h','driver/i2c_master.h']:
                 p=d/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text('#include "fakes.h"\n')
-            (d/'sdkconfig.h').write_text('#define CONFIG_MUSE_BOARD_ESP_MOSAICO 1\n')
+            (d/'driver/i2c_master.h').write_text('typedef void *i2c_master_bus_handle_t;\n')
+            (d/'sdkconfig.h').write_text('#define CONFIG_MUSE_BOARD_ESP_MOSAICO 1\n#define CONFIG_MUSE_MOSAICO_CAMERA 1\n')
             (d/'harness.c').write_text(harness)
             cjson=ROOT/'managed_components/espressif__cjson/cJSON'
             built=subprocess.run(['cc','-std=gnu11','-Wall','-Wextra','-Werror','-Wno-deprecated-declarations',

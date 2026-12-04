@@ -38,7 +38,7 @@ HEADERS = ("esp_err.h", "esp_check.h", "esp_heap_caps.h", "esp_log.h", "esp_time
            "esp_video_device.h", "esp_video_init.h", "esp_video_ioctl.h", "fcntl.h", "unistd.h",
            "sys/ioctl.h", "sys/mman.h", "driver/gpio.h", "driver/i2c_master.h", "driver/jpeg_encode.h",
            "driver/ppa.h", "freertos/FreeRTOS.h", "freertos/task.h", "linux/videodev2.h",
-           "mbedtls/base64.h", "esp_cam_sensor_types.h", "muse_state.h")
+           "mbedtls/base64.h", "esp_cam_sensor_types.h", "muse_state.h", "hal/usb_serial_jtag_ll.h")
 
 
 class MosaicoCameraTest(unittest.TestCase):
@@ -52,7 +52,7 @@ class MosaicoCameraTest(unittest.TestCase):
                 (out / name).parent.mkdir(parents=True, exist_ok=True)
                 (out / name).write_text('#include "mosaico_camera_fakes.h"\n')
             binary = out / "mosaico_camera_harness"
-            proc = subprocess.run([*cc, "-std=gnu11", "-Wall", "-Wextra", "-Wno-sign-compare", "-Werror",
+            proc = subprocess.run([*cc, "-DMOSAICO_CAMERA_HOST_TEST", "-std=gnu11", "-Wall", "-Wextra", "-Wno-sign-compare", "-Werror",
                                    "-I", str(out), "-I", str(TESTS), "-I", str(BOARDS),
                                    "-I", str(ROOT / "components" / "camera"),
                                    str(TESTS / "mosaico_camera_harness.c"), str(BOARDS / "mosaico_camera.c"),

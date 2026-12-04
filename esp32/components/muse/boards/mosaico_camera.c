@@ -35,6 +35,7 @@
 #include <unistd.h>
 
 #include "driver/gpio.h"
+#include "hal/usb_serial_jtag_ll.h"
 #include "driver/jpeg_encode.h"
 #include "driver/ppa.h"
 #include "esp_check.h"
@@ -103,6 +104,28 @@ static bool s_sc101iot;
 /* esp_video could not be torn down (a stream that would not stop, a deinit
  * that kept failing): its buffers stay and the camera stays off. */
 static bool s_stuck;
+/* The module shares D2/flash pads with USB Serial/JTAG, not the native
+ * high-speed USB used by ESP-Iris. Release that PHY while capturing, as BSP. */
+static bool s_usj_claimed,s_usj_pad,s_usj_clock;
+static uint32_t s_usj_interrupts;
+static void claim_camera_pads(void)
+{
+    if(s_usj_claimed)return;
+    s_usj_pad=usb_serial_jtag_ll_phy_is_pad_enabled();
+    s_usj_clock=usb_serial_jtag_ll_module_is_enabled();
+    s_usj_interrupts=s_usj_clock?usb_serial_jtag_ll_get_intr_ena_status():0;
+    usb_serial_jtag_ll_disable_intr_mask(USB_SERIAL_JTAG_LL_INTR_MASK);
+    usb_serial_jtag_ll_phy_enable_pad(false);usb_serial_jtag_ll_enable_bus_clock(false);
+    s_usj_claimed=true;
+}
+static void release_camera_pads(void)
+{
+    if(!s_usj_claimed)return;
+    if(s_usj_clock)usb_serial_jtag_ll_enable_bus_clock(true);
+    usb_serial_jtag_ll_phy_enable_pad(s_usj_pad);
+    if(s_usj_clock && s_usj_interrupts)usb_serial_jtag_ll_ena_intr_mask(s_usj_interrupts);
+    s_usj_claimed=false;
+}
 
 static esp_err_t output(gpio_num_t pin, int level, bool open_drain)
 {
@@ -111,7 +134,8 @@ static esp_err_t output(gpio_num_t pin, int level, bool open_drain)
         .mode = open_drain ? GPIO_MODE_OUTPUT_OD : GPIO_MODE_OUTPUT,
     };
     ESP_RETURN_ON_ERROR(gpio_set_level(pin, level), TAG, "GPIO%d level", pin);
-    return gpio_config(&cfg);
+    ESP_RETURN_ON_ERROR(gpio_config(&cfg),TAG,"GPIO config");
+    return gpio_sleep_sel_dis(pin);
 }
 
 static void flash(bool on)
@@ -203,15 +227,23 @@ static void close_camera(void)
         s_stuck = true;
     }
     gpio_set_level(PWDN, 1);
+    if(!s_stuck)release_camera_pads();
 }
 
 static esp_err_t open_camera(void)
 {
     ESP_RETURN_ON_FALSE(module_present(), ESP_ERR_NOT_FOUND, TAG, "no Camera Module in the left slot");
-    ESP_RETURN_ON_ERROR(output(FLASH, 1, true), TAG, "flash");
+    claim_camera_pads();
+    /* The retained factory application can leave expansion pads held. */
+    for (int i=0;i<8;i++) { gpio_hold_dis(DATA[i]); gpio_sleep_sel_dis(DATA[i]); }
+    const gpio_num_t controls[]={VSYNC,DE,PCLK,RESET,PWDN,FLASH};
+    for (int i=0;i<6;i++) {gpio_hold_dis(controls[i]);gpio_sleep_sel_dis(controls[i]);}
+    esp_err_t pins=output(FLASH,1,true);
+    if(pins!=ESP_OK) {release_camera_pads();return pins;}
     /* Low runs both sensors; esp_video doesn't get it, as Espressif's driver
      * doesn't give it. */
-    ESP_RETURN_ON_ERROR(output(PWDN, 0, false), TAG, "PWDN");
+    pins=output(PWDN,0,false);
+    if(pins!=ESP_OK) {release_camera_pads();return pins;}
     vTaskDelay(pdMS_TO_TICKS(WAKE_MS));
     esp_video_init_dvp_config_t dvp = {
         .sccb_config = { .init_sccb = false, .i2c_handle = s_bus, .freq = 100000 },
@@ -230,12 +262,12 @@ static esp_err_t open_camera(void)
     esp_err_t ret = esp_video_init_with_flags(&cfg, ESP_VIDEO_INIT_FLAGS_DVP);
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "esp_video init: %s", esp_err_to_name(ret));
-        gpio_set_level(PWDN, 1);
+        gpio_set_level(PWDN, 1);release_camera_pads();
         return ret;
     }
     ret = ESP_FAIL;
     /* Without a sensor esp_video_init succeeds but registers no device. */
-    s_fd = open(ESP_VIDEO_DVP_DEVICE_NAME, O_RDONLY);
+    s_fd = open(ESP_VIDEO_DVP_DEVICE_NAME, O_RDWR);
     ESP_GOTO_ON_FALSE(s_fd >= 0, ESP_ERR_NOT_FOUND, fail, TAG, "no camera sensor");
     struct timeval wait = { .tv_sec = FRAME_WAIT_S };
     struct v4l2_format fmt = { .type = V4L2_BUF_TYPE_VIDEO_CAPTURE };
@@ -249,6 +281,7 @@ static esp_err_t open_camera(void)
     s_sc101iot = sensor_ctrl(VIDIOC_G_EXT_CTRLS, ESP_CAM_SENSOR_IOC_G_CHIP_ID, &id, sizeof(id)) == 0
                  && id.pid == SC101IOT_PID;
     if (s_sc101iot) {
+        ESP_GOTO_ON_ERROR(output(RESET,1,false),fail,TAG,"release camera reset");
         /* PCLK delay 0, as Espressif's mosaico_module_camera sets it: with the
          * init table's 3, the stream stalled after the flash in the dark. */
         int delay = sc_reg(SC_PCLK_DELAY, -1);
@@ -284,6 +317,12 @@ static esp_err_t grab(struct v4l2_buffer *b)
     bool lit = false;
     for (int frames = 0;; frames++) {
         if (ioctl(s_fd, VIDIOC_DQBUF, b) != 0 || esp_timer_get_time() - start > GRAB_LIMIT_US) {
+            #ifndef MOSAICO_CAMERA_HOST_TEST
+            unsigned pc=0,vs=0,de=0;int pp=gpio_get_level(PCLK),pv=gpio_get_level(VSYNC),pd=gpio_get_level(DE);
+            int64_t stop=esp_timer_get_time()+150000;
+            while(esp_timer_get_time()<stop){int a=gpio_get_level(PCLK),v=gpio_get_level(VSYNC),d=gpio_get_level(DE);pc+=a!=pp;vs+=v!=pv;de+=d!=pd;pp=a;pv=v;pd=d;}
+            ESP_LOGW(TAG,"signal edges pclk=%u vsync=%u de=%u pwdn=%d stream=%d delay=%d",pc,vs,de,gpio_get_level(PWDN),sc_reg(0x3100,-1),sc_reg(SC_PCLK_DELAY,-1));
+#endif
             return ESP_ERR_TIMEOUT;
         }
         bool whole = !(b->flags & V4L2_BUF_FLAG_ERROR) && b->bytesused;

@@ -530,8 +530,20 @@ static void on_visual_news(lv_event_t *event)
     (void)event;muse_voice_news();
 }
 
+static void on_visual_camera(lv_event_t *event)
+{
+    (void)event;muse_voice_camera();
+}
+
 static void build_visual_buttons(lv_obj_t *face)
 {
+    lv_obj_t *camera=lv_button_create(face);
+    lv_obj_remove_style_all(camera);lv_obj_set_size(camera,80,52);
+    lv_obj_align(camera,LV_ALIGN_BOTTOM_LEFT,12,-78);mosaico_plate(camera);
+    lv_obj_add_event_cb(camera,on_visual_camera,LV_EVENT_CLICKED,NULL);
+    lv_obj_t *camera_label=make_label(camera,&muse_font_jp_ui_16,0xffffff);
+    lv_label_set_text(camera_label,"カメラ");lv_obj_center(camera_label);
+
     for (int i = 0; i < 3; i++) {
         lv_obj_t *button = lv_button_create(face);
         lv_obj_remove_style_all(button);

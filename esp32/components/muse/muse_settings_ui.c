@@ -1608,6 +1608,10 @@ static void on_news_read(lv_event_t *e)
 {
     (void)e;if(muse_voice_news())muse_ui_show_face();
 }
+static void on_camera_describe(lv_event_t *e)
+{
+    (void)e;if(muse_voice_camera())muse_ui_show_face();
+}
 static void build_ai_page(lv_obj_t *tile)
 {
     lv_obj_t *list;
@@ -1619,6 +1623,8 @@ static void build_ai_page(lv_obj_t *tile)
     row(list, NULL, "OpenAI model", &s_ai_model_value, on_ai_model, NULL);
     row(list, NULL, "Google TTS key", &s_ai_google_key_value, on_google_tts_key, NULL);
     row(list, NULL, "New ChatGPT chat", NULL, on_ai_clear, NULL);
+    row(list, LV_SYMBOL_IMAGE, "カメラで説明", NULL, on_camera_describe, NULL);
+    note(list,"押すと本体カメラで1枚撮影し、OpenAIに送って説明します。「何が見える？」でも開始できます。OpenAIキーが必要です。");
     row(list, LV_SYMBOL_LIST, "ニュースを読む", NULL, on_news_read, NULL);
     note(list,"AIを使わずNHKの最新見出し3件を取得します。音声は選択した読み上げサービスを使用します。");
     note(list, "ChatGPT uses OpenAI API billing. TTS uses AI-generated voices. Speaker must be on to hear speech.");

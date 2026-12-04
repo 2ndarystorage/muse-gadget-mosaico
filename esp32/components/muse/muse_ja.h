@@ -3,6 +3,7 @@
 static inline const char *muse_ja(const char *text) {
     if (!text) return "";
     static const struct { const char *en, *ja; } words[] = {
+        {"TAKING A PHOTO","撮影中…"},
         {"SETTINGS","設定"},
         {"Settings","設定"},
         {"AI & VOICE","会話AIと音声"},

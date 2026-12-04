@@ -233,6 +233,7 @@ size_t muse_hatch_unescape(char *s);
 extern "C" {
 #endif
 void muse_hatch_news_begin(void);
+void muse_hatch_camera_begin(void);
 #ifdef __cplusplus
 }
 #endif

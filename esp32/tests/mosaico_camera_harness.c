@@ -28,6 +28,16 @@
 #include "mosaico_camera_fakes.h"
 #include "mosaico_camera.h"
 
+static bool usj_pad=true,usj_clock=true;
+static uint32_t usj_interrupts=0x55;
+bool usb_serial_jtag_ll_phy_is_pad_enabled(void){return usj_pad;}
+bool usb_serial_jtag_ll_module_is_enabled(void){return usj_clock;}
+uint32_t usb_serial_jtag_ll_get_intr_ena_status(void){return usj_interrupts;}
+void usb_serial_jtag_ll_disable_intr_mask(uint32_t mask){usj_interrupts&=~mask;}
+void usb_serial_jtag_ll_phy_enable_pad(bool b){usj_pad=b;}
+void usb_serial_jtag_ll_enable_bus_clock(bool b){usj_clock=b;}
+void usb_serial_jtag_ll_ena_intr_mask(uint32_t mask){usj_interrupts|=mask;}
+esp_err_t gpio_sleep_sel_dis(gpio_num_t pin){(void)pin;return ESP_OK;}
 #define W 640
 #define H 480
 #define FD 7
@@ -152,7 +162,7 @@ esp_err_t esp_video_deinit(void)
 
 int fake_open(const char *path, int flags)
 {
-    assert(video_live && strcmp(path, "/dev/video2") == 0 && flags == O_RDONLY);
+    assert(video_live && strcmp(path, "/dev/video2") == 0 && flags == O_RDWR);
     if (!sensor) return -1;   /* esp_video_init found no sensor */
     opens++;
     return FD;
@@ -408,6 +418,7 @@ int main(void)
     jpeg_len_at_quality_ten = 20000;
     int64_t start = now_us;
     assert(capture(&b64, &error));
+    assert(usj_pad && usj_clock && usj_interrupts==0x55);
     assert(flash_on_at < 0 && rotations == 1 && kept_at - start >= 1500000 && last_quality == 70);
     assert(cues == 1 && !screen_asleep);
     assert(regs[0x36][0x40] == 0x04);
@@ -454,3 +465,5 @@ int main(void)
     printf("ok\n");
     return 0;
 }
+
+esp_err_t gpio_hold_dis(gpio_num_t pin){(void)pin;return ESP_OK;}

@@ -1711,7 +1711,12 @@ static void note_toggled(bool on)
 }
 
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
-static atomic_bool s_news_requested;
+static atomic_bool s_news_requested,s_camera_requested;
+bool muse_voice_camera(void)
+{
+    if(muse_state_mode(NULL)!=MUSE_MODE_IDLE || muse_voice_in_call())return false;
+    atomic_store(&s_camera_requested,true);muse_state_poke();return true;
+}
 bool muse_voice_news(void)
 {
     if(muse_state_mode(NULL)!=MUSE_MODE_IDLE || muse_voice_in_call())return false;
@@ -1796,6 +1801,14 @@ static void voice_task(void *arg)
                 pre_reset();
             }
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
+            if(atomic_exchange(&s_camera_requested,false)) {
+                muse_state_set_asleep(false);muse_wifi_power(MUSE_WIFI_FULL);
+                muse_hatch_camera_begin();bool delivered=false;
+                pending_down=hatch_reply(&delivered,"撮影した画像を説明します…");
+                pre_reset();
+                if(!pending_down && muse_state_mode(NULL)!=MUSE_MODE_IDLE)go_idle("");
+                continue;
+            }
             if(atomic_exchange(&s_news_requested,false)) {
                 muse_state_set_asleep(false);muse_wifi_power(MUSE_WIFI_FULL);
                 muse_hatch_news_begin();bool delivered=false;

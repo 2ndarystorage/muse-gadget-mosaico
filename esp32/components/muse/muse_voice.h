@@ -92,4 +92,5 @@ bool muse_voice_notes_waiting(void);
 
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
 bool muse_voice_news(void);
+bool muse_voice_camera(void);
 #endif

@@ -175,7 +175,7 @@ static_assert(MP3_BUF > MP3_POLL_ROOM + MP3_HOLD, "reads would stall with the MP
 enum cmd_type_t : uint8_t {
     CMD_CONNECT, CMD_FORGET, CMD_BEGIN, CMD_END, CMD_CANCEL, CMD_TEXT, CMD_TEXT_CANCEL, CMD_WAKE, CMD_INCOMING, CMD_OPTION,
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
-    CMD_NEWS,
+    CMD_NEWS, CMD_CAMERA,
 #endif
 #if CONFIG_MUSE_PHOTO_NOTES
     CMD_PHOTO,
@@ -297,7 +297,7 @@ struct turn_t {
     char heard_text[1024];   /* this turn's transcript, from the message.user row */
     bool heard_set;
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
-    bool local_news;
+    bool local_news, local_camera;
     bool openai_chat;
     bool openai_started;
 #endif
@@ -2022,6 +2022,15 @@ static void publish_heard_transcript(void)
     ESP_LOGI(TAG, "voice transcript received: %u bytes", (unsigned)strlen(s_turn.heard_text));
     emit(MUSE_HATCH_EV_HEARD, s_turn.heard_text);
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
+    const char *heard=s_turn.heard_text;
+    if(strstr(heard,"何が見える") || strstr(heard,"何が写") || strstr(heard,"カメラで説明") ||
+       strstr(heard,"写真を説明") || (strstr(heard,"目の前") && (strstr(heard,"説明") || strstr(heard,"教えて")))) {
+        s_turn.local_camera=true;s_turn.openai_chat=true;s_turn.openai_started=true;
+        s_turn.phase=P_WAIT_REPLY;
+        if(!muse_settings_openai_configured())turn_fail("設定でOpenAIキーを保存してください");
+        else if(!muse_openai_vision_start())turn_fail("画像解析を開始できません");
+        return;
+    }
     if(!s_turn.openai_chat && strstr(s_turn.heard_text,"ニュース")) {
         s_turn.local_news=true;s_turn.phase=P_WAIT_REPLY;
         if(!muse_news_start())turn_fail("ニュース取得を開始できません");
@@ -2038,7 +2047,7 @@ static void publish_heard_transcript(void)
 static void on_event(cJSON *line)
 {
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
-    if(s_turn.local_news)return;
+    if(s_turn.local_news || s_turn.local_camera)return;
 #endif
     if (strcmp(cJSON_GetStringValue(cJSON_GetObjectItem(line, "type")) ?: "", "event") != 0) {
         return;   /* the subscription ack */
@@ -2846,6 +2855,15 @@ static void handle(const cmd_t &cmd)
         }
         break;
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
+    case CMD_CAMERA:
+        if(cmd.gen==s_gen.load() && turn_start(cmd.gen,false,true)) {
+            s_turn.local_camera=true;s_turn.openai_chat=true;
+            s_turn.phase=P_WAIT_REPLY;s_turn.openai_started=true;
+            s_turn.chat_us=s_turn.last_event_us=now_us();
+            if(!muse_settings_openai_configured())turn_fail("設定でOpenAIキーを保存してください");
+            else if(!muse_openai_vision_start())turn_fail("画像解析を開始できません");
+        }
+        break;
     case CMD_NEWS:
         if(cmd.gen==s_gen.load() && turn_start(cmd.gen,false,true)) {
             s_turn.local_news=true;s_turn.openai_chat=false;
@@ -2957,7 +2975,7 @@ static void hatch_task(void *arg)
          * wakes it too. */
         int wait_ms =
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
-                      s_turn.local_news && s_turn.phase==P_WAIT_REPLY ? 2 :
+                      (s_turn.local_news || s_turn.local_camera) && s_turn.phase==P_WAIT_REPLY ? 2 :
 #endif
                       call_busy() ? 2
                       : !s_connected ? (s_resting ? -1 : 200)
@@ -2984,7 +3002,7 @@ static void hatch_task(void *arg)
         }
 #endif
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
-        if(s_turn.local_news && s_turn.phase==P_WAIT_REPLY) {
+        if((s_turn.local_news || s_turn.local_camera) && s_turn.phase==P_WAIT_REPLY) {
             start_tts();decode();check_turn();continue;
         }
 #endif
@@ -3158,6 +3176,10 @@ extern "C" muse_chat_fail_t muse_chat_turn_failure(void)
 #endif
 
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
+extern "C" void muse_hatch_camera_begin(void)
+{
+    uint32_t gen=++s_gen;drain_out();post(CMD_CAMERA,gen);
+}
 extern "C" void muse_hatch_news_begin(void)
 {
     uint32_t gen=++s_gen;
