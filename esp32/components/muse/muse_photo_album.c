@@ -85,7 +85,8 @@ static void worker(void *unused) {
     while(xQueueReceive(queue,&j,portMAX_DELAY)) {
         result_t r={.generation=j.generation,.preview=j.op==1};
         if(j.op==2)current[0]=0;
-        bool storage=muse_photo_storage_mount()==ESP_OK;
+        bool leased=muse_photo_storage_lock(15000);
+        bool storage=leased && muse_photo_storage_mount()==ESP_OK;
         if(j.op==1) {
             bool saved=storage && save_jpeg(j.jpeg,j.len);
             atomic_store(&last_saved,saved);
@@ -111,6 +112,11 @@ static void worker(void *unused) {
         }
         if(j.generation==atomic_load(&generation) && j.jpeg)r.pixels=decode(j.jpeg,j.len);
         free(j.jpeg);
+        if(leased) {
+            esp_err_t idle=muse_photo_storage_idle();
+            if(idle!=ESP_OK)ESP_LOGE("muse.photos","storage DMA release failed: %s",esp_err_to_name(idle));
+            muse_photo_storage_unlock();
+        }
         if(!r.pixels && j.op!=1 && storage && current[0])snprintf(r.text,sizeof(r.text),"画像を開けません");
         xSemaphoreTake(mutex,portMAX_DELAY);free(pending.pixels);pending=r;xSemaphoreGive(mutex);
     }

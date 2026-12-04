@@ -28,6 +28,7 @@
 #include "camera.h"
 #ifndef MOSAICO_CAMERA_HOST_TEST
 #include "muse_photo_album.h"
+#include "muse_photo_storage.h"
 #endif
 
 #include <fcntl.h>
@@ -414,7 +415,7 @@ static esp_err_t encode(const uint8_t *yuv, uint8_t **jpeg, uint32_t *len)
     return err;
 }
 
-static esp_err_t capture(camera_frame_t *out)
+static esp_err_t capture_locked(camera_frame_t *out)
 {
     if (s_stuck) {
         return ESP_ERR_INVALID_RESPONSE;
@@ -463,6 +464,21 @@ static esp_err_t capture(camera_frame_t *out)
     }
     *out = (camera_frame_t){ .jpeg = jpeg, .len = len, .width = s_h, .height = s_w, .priv = jpeg };
     return ESP_OK;
+}
+
+/* NAND SPI3 and DVP share a limited GDMA pool. Never open DVP while the
+ * photo worker has files open; release idle SPI3 channels before STREAMON. */
+static esp_err_t capture(camera_frame_t *out)
+{
+#ifndef MOSAICO_CAMERA_HOST_TEST
+    if(!muse_photo_storage_lock(15000))return ESP_ERR_INVALID_STATE;
+    esp_err_t err=muse_photo_storage_idle();
+    if(err==ESP_OK)err=capture_locked(out);
+    muse_photo_storage_unlock();
+    return err;
+#else
+    return capture_locked(out);
+#endif
 }
 
 static void release(camera_frame_t *frame)

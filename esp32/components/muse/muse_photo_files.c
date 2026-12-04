@@ -14,6 +14,7 @@ static bool photo_name(const char *n) {
 }
 /* Scan rather than keeping a bounded list, so every saved photo is reachable. */
 bool muse_photo_files_select(const char *dirpath,const char *current,int direction,char *name,int *position,int *total) {
+    *total=0;*position=0;name[0]=0;
     DIR *dir=opendir(dirpath);if(!dir)return false;
     char chosen[48]="";struct dirent *e;*total=0;
     while((e=readdir(dir))) {
