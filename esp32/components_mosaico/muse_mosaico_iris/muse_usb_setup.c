@@ -35,7 +35,7 @@ static bool clean_text(const cJSON *j,size_t max,bool empty)
 }
 static bool known(const char *key)
 {
-    static const char *names[]={"op","ssid","password","chat_provider","tts_provider","model","speaker","volume","brightness","sleep","wake_word","openai_key","google_key","device_token","muse_server","vm_id"};
+    static const char *names[]={"op","visual_scene","ssid","password","chat_provider","tts_provider","model","speaker","volume","brightness","sleep","wake_word","openai_key","google_key","device_token","muse_server","vm_id"};
     for(unsigned i=0;i<sizeof(names)/sizeof(names[0]);i++)if(!strcmp(key,names[i]))return true;
     return false;
 }
@@ -52,6 +52,7 @@ static cJSON *status(void)
     char model[64],host[MUSE_HOST_MAX+1],vm[MUSE_VM_MAX+1];
     muse_settings_openai_model(model,sizeof(model));muse_settings_hatch_host(host);muse_settings_hatch_vm(vm);
     cJSON_AddNumberToObject(out,"setup_version",1);
+    cJSON_AddNumberToObject(out,"visual_scene",muse_settings_visual_scene());
 #if CONFIG_MUSE_MOSAICO_CAMERA
     cJSON_AddBoolToObject(out,"camera_enabled",true);
     cJSON_AddNumberToObject(out,"photo_count",muse_photo_album_count());
@@ -106,6 +107,7 @@ static bool validate(cJSON *root)
             if(n && n<8)return false;
             if(n==64)for(const char *p=j->valuestring;*p;p++)if(!isxdigit((unsigned char)*p))return false;
         }
+        else if(!strcmp(name,"visual_scene")) {if(!number(j,0,4))return false;}
         else if(!strcmp(name,"chat_provider")) {if(!number(j,0,1))return false;}
         else if(!strcmp(name,"tts_provider")) {if(!number(j,0,2))return false;}
         else if(!strcmp(name,"volume") || !strcmp(name,"brightness")) {if(!number(j,!strcmp(name,"brightness")?10:0,100))return false;}
@@ -137,6 +139,7 @@ static bool apply(cJSON *root)
     if(FIELD("google_key"))ok=muse_settings_set_google_tts_key(j->valuestring)&&ok;
     if(FIELD("device_token"))ok=(muse_settings_set_hatch_token(j->valuestring,false)==ESP_OK)&&ok;
     if(FIELD("model"))ok=muse_settings_set_openai_model(j->valuestring)&&ok;
+    if(FIELD("visual_scene"))muse_settings_set_visual_scene(j->valueint);
     if(FIELD("chat_provider"))muse_settings_set_chat_provider(j->valueint);
     if(FIELD("tts_provider"))muse_settings_set_tts_provider(j->valueint);
     if(FIELD("speaker"))muse_settings_set_speaker_on(cJSON_IsTrue(j));

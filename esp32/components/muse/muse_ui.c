@@ -54,6 +54,8 @@
 #include "muse_settings.h"
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
 #include "muse_photo_album.h"
+#include "muse_news_menu.h"
+#include "esp_app_desc.h"
 #endif
 #include "muse_settings_ui.h"
 #include "muse_state.h"
@@ -517,6 +519,7 @@ static lv_obj_t *s_visual_glasses_button;
 static void on_visual_background(lv_event_t *event)
 {
     (void)event;
+    muse_settings_set_visual_scene(0);
     muse_settings_set_visual_background((muse_settings_visual_background() + 1) % MUSE_VISUAL_BACKGROUND_COUNT);
     muse_state_poke();
 }
@@ -524,13 +527,14 @@ static void on_visual_background(lv_event_t *event)
 static void on_visual_glasses(lv_event_t *event)
 {
     (void)event;
+    muse_settings_set_visual_scene(0);
     muse_settings_set_visual_glasses((muse_settings_visual_glasses()+1)%MUSE_VISUAL_GLASSES_COUNT);
     muse_state_poke();
 }
 
 static void on_visual_news(lv_event_t *event)
 {
-    (void)event;muse_voice_news();
+    (void)event;muse_news_menu_show();
 }
 
 static void on_visual_camera(lv_event_t *event)
@@ -540,6 +544,9 @@ static void on_visual_camera(lv_event_t *event)
 
 static void on_visual_folder(lv_event_t *event){(void)event;muse_photo_album_open();}
 
+static void on_visual_scene(lv_event_t *event) {
+    (void)event;muse_settings_set_visual_scene((muse_settings_visual_scene()+1)%MUSE_VISUAL_SCENE_COUNT);muse_state_poke();
+}
 static void build_visual_buttons(lv_obj_t *face)
 {
     lv_obj_t *camera=lv_button_create(face);
@@ -549,6 +556,12 @@ static void build_visual_buttons(lv_obj_t *face)
     lv_obj_t *camera_label=make_label(camera,&muse_font_jp_ui_16,0xffffff);
     lv_label_set_text(camera_label,"カメラ");lv_obj_center(camera_label);
 
+    lv_obj_t *scene_button=lv_button_create(face);
+    lv_obj_remove_style_all(scene_button);lv_obj_set_size(scene_button,104,52);
+    lv_obj_align(scene_button,LV_ALIGN_BOTTOM_LEFT,104,-78);mosaico_plate(scene_button);
+    lv_obj_add_event_cb(scene_button,on_visual_scene,LV_EVENT_CLICKED,NULL);
+    lv_obj_t *scene_label=make_label(scene_button,&muse_font_jp_ui_16,0xffffff);
+    lv_label_set_text(scene_label,"表示画像");lv_obj_center(scene_label);
     lv_obj_t *folder=lv_button_create(face);
     lv_obj_remove_style_all(folder);lv_obj_set_size(folder,56,52);
     lv_obj_align(folder,LV_ALIGN_BOTTOM_LEFT,240,-14);mosaico_plate(folder);
@@ -1720,6 +1733,15 @@ static void build_screen(void)
         lv_obj_move_foreground(s_ring);
     }
     build_button_icons(face);
+
+#if CONFIG_MUSE_BOARD_ESP_MOSAICO
+    lv_obj_t *build_version=make_label(face,&lv_font_montserrat_14,0xffffff);
+    lv_label_set_text_fmt(build_version,"v%s",esp_app_get_description()->version);
+    mosaico_plate(build_version);
+    lv_obj_set_style_pad_hor(build_version,4,0);
+    lv_obj_set_style_pad_ver(build_version,2,0);
+    lv_obj_align(build_version,LV_ALIGN_TOP_LEFT,8,8);
+#endif
 
     /* Status line: connectivity icons + power. */
     lv_obj_t *status = lv_obj_create(face);

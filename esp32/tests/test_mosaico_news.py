@@ -40,12 +40,16 @@ class NewsWorkerTest(unittest.TestCase):
   harness=harness.replace('muse_google_tts.h','muse_news.h').replace('muse_google_tts_cancel','muse_news_cancel')
   start=harness.index('static const char response[]');end=harness.index('\n',start)
   harness=harness[:start]+r'static const char response[]="<rss><item><title>ニュースの見出し</title><link>https://example.com/1</link><pubDate>Thu, 03 Dec 2026</pubDate></item></rss>";'+harness[end:]
-  harness=harness.replace('*(void **)dst=queued;queued=NULL;', '*(unsigned *)dst=(unsigned)(uintptr_t)queued;queued=NULL;')
-  harness=harness.replace('queued=*(void *const *)src;', 'queued=(void *)(uintptr_t)*(const unsigned *)src;')
+  harness=harness.replace('*(void **)dst=queued;queued=NULL;', 'memcpy(dst,queued,16);free(queued);queued=NULL;')
+  harness=harness.replace('queued=*(void *const *)src;', 'queued=malloc(16);memcpy(queued,src,16);')
   harness=harness.replace('static int provider;','static int provider __attribute__((unused));')
   old='assert(!strcmp(cfg->url,provider==1 ? "https://api.openai.com/v1/audio/speech" : "https://texttospeech.googleapis.com/v1/text:synthesize"));'
   harness=harness.replace(old,'assert(!strcmp(cfg->url,MUSE_NEWS_FEED));')
   harness+='''
+int muse_settings_news_count(void){return 3;}
+int muse_settings_news_region(void){return 0;}
+bool muse_news_weather_parse(const char *j,muse_news_result_t *r){(void)j;(void)r;return false;}
+
 int main(void) {
  muse_news_init();assert(muse_news_start());run_worker();
  char text[1024];bool failed=false;
@@ -66,6 +70,7 @@ int main(void) {
    d=Path(tmp);(d/'fakes.h').write_text(FAKES)
    for name in ['esp_crt_bundle.h','esp_heap_caps.h','esp_http_client.h','freertos/FreeRTOS.h','freertos/queue.h','freertos/semphr.h','freertos/task.h']:
     p=d/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text('#include "fakes.h"\n')
+   (d/'esp_err.h').write_text('typedef int esp_err_t;\n')
    (d/'sdkconfig.h').write_text('#define CONFIG_MUSE_BOARD_ESP_MOSAICO 1\n')
    (d/'h.c').write_text(harness)
    built=subprocess.run(['cc','-std=gnu11','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-I'+str(d),'-I'+str(ROOT/'components/muse'),str(d/'h.c'),str(ROOT/'components/muse/muse_news.c'),'-o',str(d/'run')],text=True,capture_output=True)

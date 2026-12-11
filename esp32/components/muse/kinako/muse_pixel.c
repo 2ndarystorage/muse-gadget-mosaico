@@ -11,6 +11,10 @@ extern const kinako_frame_t kinako_frames[];
 static const kinako_frame_t *frame = &kinako_frames[0];
 static uint16_t map[MAX_SIZE];
 static int size;
+typedef struct {uint16_t palette[256];uint8_t pixels[320*320];} scene_frame_t;
+extern const scene_frame_t kinako_scenes[];
+static unsigned scene;
+
 static unsigned outfit, pose_id;
 static uint16_t lens_palette[256];
 typedef struct {
@@ -41,6 +45,9 @@ uint32_t muse_pixel_accent(muse_mode_t mode)
 
 void muse_pixel_render(const muse_pose_t *pose)
 {
+    scene=(unsigned)muse_settings_visual_scene();
+    if(scene==4)scene=1+(unsigned)(pose->t/24.0f)%3;
+    if(scene>3)scene=0;
     muse_mode_t mode = pose->mode;
     if ((unsigned)mode >= MUSE_MODE_COUNT) mode = MUSE_MODE_IDLE;
     unsigned phase = (unsigned)(pose->mode_t / 24.0f);
@@ -79,6 +86,12 @@ void muse_pixel_set_size(int px)
 
 void muse_pixel_scale(uint16_t *dst, int stride, int x0, int x1, int y0, int y1)
 {
+    if(scene) {
+        const scene_frame_t *f=&kinako_scenes[scene-1];
+        for(int y=y0;y<=y1;y++,dst+=stride)for(int x=x0;x<=x1;x++)
+            dst[x-x0]=f->palette[f->pixels[(y*320/size)*320+x*320/size]];
+        return;
+    }
     for (int y = y0; y <= y1; ++y, dst += stride) {
         const uint8_t *row = frame->pixels + map[y] * EDGE;
         const uint8_t *bg = background->pixels + (y * 120 / size) * 120;

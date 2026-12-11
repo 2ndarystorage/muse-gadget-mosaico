@@ -45,6 +45,8 @@ void muse_hatch_status(muse_hatch_status_t*);
 void muse_hatch_test(void);
 bool muse_voice_camera(void);
 void muse_openai_chat_status(char*,size_t);
+int muse_settings_visual_scene(void);
+void muse_settings_set_visual_scene(int);
 bool muse_settings_set_openai_key(const char*);
 bool muse_settings_set_google_tts_key(const char*);
 esp_err_t muse_settings_set_hatch_token(const char*,bool);
@@ -90,6 +92,8 @@ int muse_wifi_scan(void){return ESP_OK;}
 void muse_hatch_status(muse_hatch_status_t*h){memset(h,0,sizeof(*h));h->state=4;}
 void muse_hatch_test(void){changes++;}
 bool muse_voice_camera(void){return true;}
+int muse_settings_visual_scene(void){return 0;}
+void muse_settings_set_visual_scene(int n){(void)n;}
 void muse_openai_chat_status(char*s,size_t n){snprintf(s,n,"Ready");}
 bool muse_settings_set_openai_key(const char*s){assert(!strcmp(s,"test-openai"));changes++;return save_ok;}
 bool muse_settings_set_google_tts_key(const char*s){(void)s;changes++;return true;}

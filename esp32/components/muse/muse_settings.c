@@ -76,7 +76,8 @@ static char s_google_tts_key[256];
 static char s_openai_key[512];
 static char s_openai_model[64] = "gpt-4.1-mini";
 static uint8_t s_chat_provider, s_tts_provider;
-static uint8_t s_visual_background, s_visual_glasses;
+static uint8_t s_news_count=3,s_news_region;
+static uint8_t s_visual_background, s_visual_glasses, s_visual_scene;
 #endif
 static muse_setting_cb_t s_listener;
 static int s_text_default = MUSE_TEXT_SMALL;
@@ -173,6 +174,11 @@ esp_err_t muse_settings_init(void)
     load_u8("tts_provider", &s_tts_provider);
     if (s_chat_provider > MUSE_CHAT_OPENAI) s_chat_provider = MUSE_CHAT_MUSE;
     if (s_tts_provider > MUSE_TTS_NONE) s_tts_provider = MUSE_TTS_GOOGLE;
+    load_u8("news_count", &s_news_count);
+    if(s_news_count<1 || s_news_count>3)s_news_count=3;
+    load_u8("news_region", &s_news_region);s_news_region%=4;
+    load_u8("visual_scene", &s_visual_scene);
+    s_visual_scene %= MUSE_VISUAL_SCENE_COUNT;
     load_u8("visual_bg", &s_visual_background);
     load_u8("visual_glasses", &s_visual_glasses);
     s_visual_background %= MUSE_VISUAL_BACKGROUND_COUNT;
@@ -507,6 +513,15 @@ bool muse_settings_set_openai_key(const char *key)
     }
     xSemaphoreGive(s_lock);
     return err == ESP_OK;
+}
+int muse_settings_news_count(void){int v;LOCKED(v=s_news_count);return v;}
+void muse_settings_set_news_count(int n){if(n<1||n>3)return;LOCKED(s_news_count=n;save_u8("news_count",n));}
+int muse_settings_news_region(void){int v;LOCKED(v=s_news_region);return v;}
+void muse_settings_set_news_region(int n){if(n<0||n>3)return;LOCKED(s_news_region=n;save_u8("news_region",n));}
+int muse_settings_visual_scene(void) {int value;LOCKED(value=s_visual_scene);return value;}
+void muse_settings_set_visual_scene(int index) {
+    if(index<0 || index>=MUSE_VISUAL_SCENE_COUNT)return;
+    LOCKED(s_visual_scene=index;save_u8("visual_scene",index));
 }
 int muse_settings_visual_background(void)
 {

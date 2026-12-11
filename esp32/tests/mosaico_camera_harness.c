@@ -60,6 +60,7 @@ static struct fake_i2c_dev { int unused; } eeprom_dev;
 static i2c_master_bus_handle_t eeprom_on, sccb_bus = &own_bus;
 static bool screen_asleep;
 static int cues;
+static bool sensor_configured;
 
 const char *esp_err_to_name(esp_err_t err)
 {
@@ -76,6 +77,8 @@ void vTaskDelay(uint32_t ticks)
 {
     now_us += ticks * 1000;
 }
+
+int gpio_get_level(gpio_num_t pin){return level[pin];}
 
 esp_err_t gpio_set_level(gpio_num_t pin, uint32_t lvl)
 {
@@ -147,6 +150,7 @@ esp_err_t esp_video_init_with_flags(const esp_video_init_config_t *config, uint3
     /* The sensor is awake, and the flash dark, before SCCB. */
     assert(mode[PWDN] == GPIO_MODE_OUTPUT && level[PWDN] == 0);
     assert(mode[FLASH] == GPIO_MODE_OUTPUT_OD && level[FLASH] == 1);
+    level[53]=0;sensor_configured=false; /* OV3640 detect failure holds RESET. */
     video_live = true;
     video_inits++;
     return ESP_OK;
@@ -189,6 +193,13 @@ int fake_ioctl(int fd, unsigned long request, void *arg)
     case VIDIOC_S_FMT:
         assert(f->fmt.pix.pixelformat == V4L2_PIX_FMT_UYVY);
         return 0;
+    case VIDIOC_S_SENSOR_FMT:
+        assert(pid!=0xDA4A || level[53]==1);
+        sensor_configured=true;
+        return 0;
+    case VIDIOC_STREAMON:
+        assert(pid!=0xDA4A || sensor_configured);
+        return 0;
     case VIDIOC_QUERYBUF:
         assert(b->index < 2);
         b->length = sizeof(buffers[0]);
@@ -208,7 +219,8 @@ int fake_ioctl(int fd, unsigned long request, void *arg)
         struct v4l2_ext_control *c = cs->controls;
         assert(cs->ctrl_class == V4L2_CTRL_CLASS_ESP_CAM_IOCTL && cs->count == 1);
         esp_cam_sensor_reg_val_t *r = (esp_cam_sensor_reg_val_t *)c->p_u8;
-        if(c->id==ESP_CAM_SENSOR_IOC_SW_RESET){return 0;}
+        /* The video driver owns sensor initialization; no extra reset after format. */
+        assert(c->id!=ESP_CAM_SENSOR_IOC_SW_RESET);
         if (c->id == ESP_CAM_SENSOR_IOC_G_CHIP_ID) {
             assert(request == VIDIOC_G_EXT_CTRLS && c->size == sizeof(esp_cam_sensor_id_t));
             ((esp_cam_sensor_id_t *)c->p_u8)->pid = pid;

@@ -22,8 +22,8 @@
 #include <inttypes.h>
 LV_FONT_DECLARE(muse_font_jp_ui_16);
 enum { EDGE=480, PREVIEW_SECONDS=10, MAX_JPEG=153600 };
-typedef struct {int op;unsigned generation;uint8_t *jpeg;size_t len;} job_t;
-typedef struct {uint16_t *pixels;unsigned generation;bool preview;char text[160];} result_t;
+typedef struct {int op;unsigned generation;uint8_t *jpeg;size_t len;char target[48];} job_t;
+typedef struct {uint16_t *pixels;unsigned generation;bool preview,undo;char name[48];char text[160];} result_t;
 static QueueHandle_t queue;
 static SemaphoreHandle_t mutex;
 static atomic_uint generation,photo_count;
@@ -33,9 +33,12 @@ static atomic_bool last_saved;
 static lv_obj_t *avatar_layer;
 static result_t pending;
 static uint16_t *shown;
-static lv_obj_t *panel,*image,*label,*older,*newer;
+static lv_obj_t *panel,*image,*label,*older,*newer,*delete_button,*undo_button,*delete_dialog;
+static char shown_name[48],delete_target[48];
+static bool ui_busy;
 static lv_image_dsc_t descriptor;
 static int64_t expires;
+static char last_deleted[48];
 static char current[48]; /* worker-owned */
 static bool gallery;
 static bool select_photo(int direction,char *name,int *position,int *total) {
@@ -94,21 +97,40 @@ static void worker(void *unused) {
             snprintf(r.text,sizeof(r.text),"%s · 10秒で戻ります",saved?"保存しました":"保存できませんでした");
         } else if(!storage)snprintf(r.text,sizeof(r.text),"画像フォルダを開けません");
         else {
-            char name[48];int position,total;
-            if(!select_photo(j.op==2?0:j.op==3?1:-1,name,&position,&total))
-                snprintf(r.text,sizeof(r.text),"保存した画像はありません");
+            bool changed=true;
+            const char *notice="";
+            if(j.op==5) {
+                changed=muse_photo_files_delete(MUSE_PHOTO_DIR,j.target);
+                if(changed) {snprintf(last_deleted,sizeof(last_deleted),"%s",j.target);snprintf(current,sizeof(current),"%s",j.target);notice="削除しました · ";}
+                else notice="削除できませんでした · ";
+            } else if(j.op==6) {
+                changed=last_deleted[0] && muse_photo_files_restore(MUSE_PHOTO_DIR,last_deleted);
+                if(changed) {snprintf(current,sizeof(current),"%s",last_deleted);last_deleted[0]=0;notice="元に戻しました · ";}
+                else notice="元に戻せませんでした · ";
+            }
+            if(!last_deleted[0]) {
+                char trash[128],name[48];int pos=0,count=0;
+                snprintf(trash,sizeof(trash),MUSE_PHOTO_DIR "/.trash");
+                if(muse_photo_files_select(trash,"",0,name,&pos,&count))snprintf(last_deleted,sizeof(last_deleted),"%s",name);
+            }
+            char name[48];int position=0,total=0;
+            int direction=j.op==3 || j.op==5?1:j.op==4?-1:j.op==6 && changed?2:0;
+            bool found=select_photo(direction,name,&position,&total);
+            atomic_store(&photo_count,total);
+            if(!found){current[0]=0;snprintf(r.text,sizeof(r.text),"%s保存した画像はありません",notice);}
             else {
-                snprintf(current,sizeof(current),"%s",name);
+                snprintf(current,sizeof(current),"%s",name);snprintf(r.name,sizeof(r.name),"%s",name);
                 char path[128];snprintf(path,sizeof(path),MUSE_PHOTO_DIR "/%s",name);
                 FILE *f=fopen(path,"rb");
                 if(f) {
-                    if(fseek(f,0,SEEK_END)==0) {long n=ftell(f);rewind(f);
+                    if(fseek(f,0,SEEK_END)==0){long n=ftell(f);rewind(f);
                         if(n>0 && n<=MAX_JPEG){j.len=n;j.jpeg=heap_caps_malloc(n,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
                             if(j.jpeg && fread(j.jpeg,1,n,f)!=(size_t)n){free(j.jpeg);j.jpeg=NULL;}}
                     }fclose(f);
                 }
-                snprintf(r.text,sizeof(r.text),"画像 %d / %d",position,total);
+                snprintf(r.text,sizeof(r.text),"%s画像 %d / %d",notice,position,total);
             }
+            r.undo=last_deleted[0]!=0;
         }
         if(j.generation==atomic_load(&generation) && j.jpeg)r.pixels=decode(j.jpeg,j.len);
         free(j.jpeg);
@@ -121,19 +143,36 @@ static void worker(void *unused) {
         xSemaphoreTake(mutex,portMAX_DELAY);free(pending.pixels);pending=r;xSemaphoreGive(mutex);
     }
 }
-static void request(int op) {
-    if(!queue)return;
+static void request_target(int op,const char *target) {
+    if(!queue || ui_busy)return;
     job_t j={.op=op,.generation=atomic_fetch_add(&generation,1)+1};
+    if(target)snprintf(j.target,sizeof(j.target),"%s",target);
     if(xQueueSend(queue,&j,0)!=pdTRUE){lv_label_set_text(label,"処理中です。もう一度お試しください");return;}
-    gallery=true;expires=0;lv_obj_move_foreground(panel);lv_label_set_text(label,"画像を読み込み中…");
+    ui_busy=true;gallery=true;expires=0;lv_obj_move_foreground(panel);lv_label_set_text(label,"画像を読み込み中…");
     lv_obj_remove_flag(panel,LV_OBJ_FLAG_HIDDEN);atomic_store(&visible,true);muse_state_set_asleep(false);
 }
+static void request(int op){request_target(op,NULL);}
 static void close_album(lv_event_t *e) {
-    (void)e;atomic_fetch_add(&generation,1);expires=0;gallery=false;
+    (void)e;atomic_fetch_add(&generation,1);expires=0;gallery=false;ui_busy=false;
+    if(delete_dialog){lv_msgbox_close(delete_dialog);delete_dialog=NULL;}
     atomic_store(&visible,false);
     lv_obj_add_flag(panel,LV_OBJ_FLAG_HIDDEN);lv_image_set_src(image,NULL);free(shown);shown=NULL;
 }
 static void browse(lv_event_t *e){request((int)(intptr_t)lv_event_get_user_data(e));}
+static void dismiss_delete(lv_event_t *e){(void)e;if(delete_dialog){lv_msgbox_close(delete_dialog);delete_dialog=NULL;}}
+static void confirm_delete(lv_event_t *e){(void)e;request_target(5,delete_target);dismiss_delete(NULL);}
+static void ask_delete(lv_event_t *e) {
+    (void)e;if(ui_busy || !shown_name[0] || delete_dialog)return;
+    snprintf(delete_target,sizeof(delete_target),"%s",shown_name);
+    delete_dialog=lv_msgbox_create(NULL);
+    lv_obj_set_width(delete_dialog,440);
+    lv_obj_t *title=lv_msgbox_add_title(delete_dialog,"画像を削除");lv_obj_set_style_text_font(title,&muse_font_jp_ui_16,0);
+    lv_obj_t *body=lv_msgbox_add_text(delete_dialog,"この画像を削除しますか？\n削除後も「元に戻す」で戻せます。");lv_obj_set_style_text_font(body,&muse_font_jp_ui_16,0);
+    lv_obj_t *cancel=lv_msgbox_add_footer_button(delete_dialog,"キャンセル");
+    lv_obj_t *ok=lv_msgbox_add_footer_button(delete_dialog,"削除する");
+    lv_obj_set_style_text_font(cancel,&muse_font_jp_ui_16,0);lv_obj_set_style_text_font(ok,&muse_font_jp_ui_16,0);
+    lv_obj_add_event_cb(cancel,dismiss_delete,LV_EVENT_CLICKED,NULL);lv_obj_add_event_cb(ok,confirm_delete,LV_EVENT_CLICKED,NULL);
+}
 static lv_obj_t *button(lv_obj_t *parent,const char *text,int x,int op) {
     lv_obj_t *b=lv_button_create(parent);lv_obj_set_size(b,104,48);lv_obj_align(b,LV_ALIGN_BOTTOM_LEFT,x,-12);
     lv_obj_set_style_bg_color(b,lv_color_hex(0x15243a),0);lv_obj_set_style_bg_opa(b,LV_OPA_90,0);
@@ -151,7 +190,12 @@ void muse_photo_album_build(lv_obj_t *face,lv_obj_t *avatar) {
     label=lv_label_create(panel);lv_obj_set_width(label,456);lv_obj_align(label,LV_ALIGN_TOP_MID,0,12);
     lv_obj_set_style_text_font(label,&muse_font_jp_ui_16,0);lv_obj_set_style_text_color(label,lv_color_white(),0);
     lv_obj_set_style_bg_color(label,lv_color_hex(0x101a2c),0);lv_obj_set_style_bg_opa(label,LV_OPA_90,0);
-    newer=button(panel,"新しい画像",12,4);older=button(panel,"古い画像",124,3);button(panel,"閉じる",364,0);
+    newer=button(panel,"新しい画像",12,4);older=button(panel,"古い画像",124,3);
+    delete_button=button(panel,"削除",240,0);
+    lv_obj_remove_event_cb(delete_button,close_album);lv_obj_add_event_cb(delete_button,ask_delete,LV_EVENT_CLICKED,NULL);
+    button(panel,"閉じる",364,0);
+    undo_button=button(panel,"元に戻す",240,6);lv_obj_align(undo_button,LV_ALIGN_BOTTOM_LEFT,240,-68);
+    lv_obj_add_flag(undo_button,LV_OBJ_FLAG_HIDDEN);
 }
 void muse_photo_album_capture(const uint8_t *jpeg,size_t len) {
     if(!queue || !jpeg || !len || len>MAX_JPEG)return;
@@ -171,6 +215,9 @@ void muse_photo_album_tick(void) {
     if(xSemaphoreTake(mutex,0)==pdTRUE) {
         result_t r=pending;memset(&pending,0,sizeof(pending));xSemaphoreGive(mutex);
         if(r.generation && r.generation==atomic_load(&generation)) {
+            ui_busy=false;
+            if(delete_dialog){lv_msgbox_close(delete_dialog);delete_dialog=NULL;}
+            snprintf(shown_name,sizeof(shown_name),"%s",r.name);
             lv_image_set_src(image,NULL);free(shown);shown=r.pixels;r.pixels=NULL;
             if(shown) {
                 descriptor=(lv_image_dsc_t){.header={.magic=LV_IMAGE_HEADER_MAGIC,.cf=LV_COLOR_FORMAT_RGB565,
@@ -178,6 +225,9 @@ void muse_photo_album_tick(void) {
                 lv_image_set_src(image,&descriptor);
             }
             lv_label_set_text(label,r.text);gallery=!r.preview;
+            lv_obj_set_flag(delete_button,LV_OBJ_FLAG_HIDDEN,r.preview);
+            lv_obj_set_state(delete_button,LV_STATE_DISABLED,!shown_name[0]);
+            lv_obj_set_flag(undo_button,LV_OBJ_FLAG_HIDDEN,r.preview || !r.undo);
             lv_obj_set_flag(newer,LV_OBJ_FLAG_HIDDEN,r.preview);lv_obj_set_flag(older,LV_OBJ_FLAG_HIDDEN,r.preview);
             lv_obj_remove_flag(panel,LV_OBJ_FLAG_HIDDEN);atomic_store(&visible,true);
             if(r.preview)lv_obj_move_to_index(panel,lv_obj_get_index(avatar_layer)+1);

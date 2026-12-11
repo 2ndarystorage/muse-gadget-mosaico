@@ -15,6 +15,9 @@
  */
 
 #include "muse_voice.h"
+#if CONFIG_MUSE_BOARD_ESP_MOSAICO
+#include "muse_news.h"
+#endif
 
 #include <math.h>
 #include <stdatomic.h>
@@ -1717,9 +1720,11 @@ bool muse_voice_camera(void)
     if(muse_state_mode(NULL)!=MUSE_MODE_IDLE || muse_voice_in_call())return false;
     atomic_store(&s_camera_requested,true);muse_state_poke();return true;
 }
-bool muse_voice_news(void)
+bool muse_voice_news(void){return muse_voice_news_category(MUSE_NEWS_BREAKING);}
+bool muse_voice_news_category(int category)
 {
     if(muse_state_mode(NULL)!=MUSE_MODE_IDLE || muse_voice_in_call())return false;
+    muse_news_select(category);
     atomic_store(&s_news_requested,true);muse_state_poke();return true;
 }
 #endif

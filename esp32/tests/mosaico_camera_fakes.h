@@ -83,6 +83,7 @@ typedef int gpio_num_t;
 typedef enum { GPIO_MODE_OUTPUT = 2, GPIO_MODE_OUTPUT_OD = 6 } gpio_mode_t;
 typedef struct { uint64_t pin_bit_mask; gpio_mode_t mode; } gpio_config_t;
 esp_err_t gpio_set_level(gpio_num_t pin, uint32_t level);
+int gpio_get_level(gpio_num_t pin);
 esp_err_t gpio_config(const gpio_config_t *cfg);
 
 /* I2C */

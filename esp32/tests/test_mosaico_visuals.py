@@ -26,13 +26,15 @@ class VisualsTest(unittest.TestCase):
 #include <assert.h>
 #include <string.h>
 #include "RENDERER"
-static int glasses, theme;
+static int glasses, theme,scene_choice;
+int muse_settings_visual_scene(void){return scene_choice;}
 int muse_settings_visual_glasses(void) {return glasses;}
 int muse_settings_visual_background(void) {return theme;}
 const kinako_frame_t kinako_frames[42]={
  [1]={.palette={[1]=1234},.pixels={[0]=1}},
  [21]={.palette={[1]=4321},.pixels={[0]=1}}
 };
+const scene_frame_t kinako_scenes[3]={{.palette={[1]=1000},.pixels={[0]=1}},{.palette={[1]=2000},.pixels={[0]=1}},{.palette={[1]=3000},.pixels={[0]=1}}};
 const background_frame_t kinako_backgrounds[9]={
  {.palette={100}},{.palette={200}},{.palette={300}},
  [8]={.palette={900}}
@@ -64,6 +66,12 @@ int main(void) {
   glasses=old==7?1:0;muse_pixel_render(&p);muse_pixel_scale(plain,192,0,191,0,191);
   assert(memcmp(legacy,plain,sizeof(plain))==0);
  }
+ for(int n=1;n<=3;n++) {
+  scene_choice=n;muse_pixel_render(&p);muse_pixel_scale(out,192,0,191,0,0);assert(out[0]==n*1000);
+ }
+ scene_choice=4;p.t=0;muse_pixel_render(&p);muse_pixel_scale(out,192,0,191,0,0);assert(out[0]==1000);
+ p.t=24;muse_pixel_render(&p);muse_pixel_scale(out,192,0,191,0,0);assert(out[0]==2000);
+ p.t=48;muse_pixel_render(&p);muse_pixel_scale(out,192,0,191,0,0);assert(out[0]==3000);
  return 0;
 }
 '''.replace('RENDERER',str(src))
@@ -72,7 +80,8 @@ int main(void) {
             (d/'esp_err.h').write_text('typedef int esp_err_t;\n')
             (d/'sdkconfig.h').write_text('#define CONFIG_MUSE_BOARD_ESP_MOSAICO 1\n')
             (d/'test.c').write_text(program)
-            subprocess.run(['clang','-I'+str(d),'-I'+str(ASSETS.parent),'-fsanitize=address,undefined',str(d/'test.c'),'-o',str(d/'run')],check=True,capture_output=True)
+            built=subprocess.run(['clang','-I'+str(d),'-I'+str(ASSETS.parent),'-fsanitize=address,undefined',str(d/'test.c'),'-o',str(d/'run')],capture_output=True,text=True)
+            self.assertEqual(built.returncode,0,built.stderr)
             subprocess.run([str(d/'run')],check=True,capture_output=True,timeout=10)
 
 

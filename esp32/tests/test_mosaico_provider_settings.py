@@ -24,6 +24,8 @@ typedef int esp_err_t;
 #define LOCKED(body) do {body;} while(0)
 static void *s_lock=(void *)1;
 static int s_nvs, save_count, fail;
+static int s_news_count=3,s_news_region,s_visual_scene;
+#define MUSE_VISUAL_SCENE_COUNT 5
 static uint8_t s_chat_provider,s_tts_provider;
 static char s_openai_key[512],s_openai_model[64]="gpt-4.1-mini";
 static void xSemaphoreTake(void *p,int n) {(void)p;(void)n;}
@@ -44,6 +46,8 @@ int main(void) {
  char key[512];muse_settings_openai_key(key,sizeof(key));assert(!strcmp(key,"test-key"));
  fail=1;assert(!muse_settings_set_openai_key("replacement"));
  muse_settings_openai_key(key,sizeof(key));assert(!strcmp(key,"test-key"));fail=0;
+ muse_settings_set_news_count(1);muse_settings_set_news_region(0);muse_settings_set_visual_scene(4);
+ assert(muse_settings_news_count()==1 && muse_settings_news_region()==0 && muse_settings_visual_scene()==4);
  assert(!muse_settings_set_openai_model("bad/model"));assert(muse_settings_set_openai_model("gpt-4.1-mini"));
  fail=1;assert(!muse_settings_set_openai_model("other"));
  muse_settings_openai_model(key,sizeof(key));assert(!strcmp(key,"gpt-4.1-mini"));fail=0;

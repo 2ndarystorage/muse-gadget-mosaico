@@ -285,13 +285,17 @@ static esp_err_t open_camera(void)
     s_sc101iot = sensor_ctrl(VIDIOC_G_EXT_CTRLS, ESP_CAM_SENSOR_IOC_G_CHIP_ID, &id, sizeof(id)) == 0
                  && id.pid == SC101IOT_PID;
     if (s_sc101iot) {
-        /* The sensor can survive a retained recovery update. Reset it before
-         * replaying its table, even when the selected format is unchanged. */
-        esp_cam_sensor_format_t sensor_format={0};int reset=0;
+        /* OV3640 probing can leave the shared RESET low; SC101IOT's sensor
+         * driver ignores reset_pin. Release the module's hardware reset BEFORE
+         * replaying its table, not afterwards, or the table is lost. */
+        ESP_LOGI(TAG,"SC101IOT after probe: reset=%d pwdn=%d",gpio_get_level(RESET),gpio_get_level(PWDN));
+        esp_cam_sensor_format_t sensor_format={0};
         ESP_GOTO_ON_FALSE(ioctl(s_fd,VIDIOC_G_SENSOR_FMT,&sensor_format)==0,ESP_FAIL,fail,TAG,"sensor format");
-        ESP_GOTO_ON_FALSE(sensor_ctrl(VIDIOC_S_EXT_CTRLS,ESP_CAM_SENSOR_IOC_SW_RESET,&reset,sizeof(reset))==0,ESP_FAIL,fail,TAG,"sensor reset");
-        ESP_GOTO_ON_FALSE(ioctl(s_fd,VIDIOC_S_SENSOR_FMT,&sensor_format)==0,ESP_FAIL,fail,TAG,"restore sensor format");
+        ESP_GOTO_ON_ERROR(output(RESET,0,false),fail,TAG,"assert camera reset");
+        vTaskDelay(pdMS_TO_TICKS(20));
         ESP_GOTO_ON_ERROR(output(RESET,1,false),fail,TAG,"release camera reset");
+        vTaskDelay(pdMS_TO_TICKS(20));
+        ESP_GOTO_ON_FALSE(ioctl(s_fd,VIDIOC_S_SENSOR_FMT,&sensor_format)==0,ESP_FAIL,fail,TAG,"restore sensor format after reset");
         /* PCLK delay 0, as Espressif's mosaico_module_camera sets it: with the
          * init table's 3, the stream stalled after the flash in the dark. */
         int delay = sc_reg(SC_PCLK_DELAY, -1);

@@ -17,6 +17,8 @@ class PhotoFilesTest(unittest.TestCase):
         cls.lib.muse_photo_files_save.restype=ctypes.c_bool
         cls.lib.muse_photo_files_select.argtypes=[ctypes.c_char_p,ctypes.c_char_p,ctypes.c_int,ctypes.c_char_p,ctypes.POINTER(ctypes.c_int),ctypes.POINTER(ctypes.c_int)]
         cls.lib.muse_photo_files_select.restype=ctypes.c_bool
+        for name in ['muse_photo_files_delete','muse_photo_files_restore']:
+            fn=getattr(cls.lib,name);fn.argtypes=[ctypes.c_char_p,ctypes.c_char_p];fn.restype=ctypes.c_bool
     @classmethod
     def tearDownClass(cls): cls.build.cleanup()
     def select(self,d,current='',direction=0):
@@ -55,4 +57,25 @@ class PhotoFilesTest(unittest.TestCase):
             self.assertFalse(self.lib.muse_photo_files_save(tmp.encode(),b'bad',3))
             self.assertEqual(list(Path(tmp).iterdir()),[])
         self.assertFalse(self.select(Path(tmp))[0])
+    def test_delete_restore_and_browse_after_last_photo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d=Path(tmp);a='photo-'+f'{1:020}'+'.jpg';b='photo-'+f'{2:020}'+'.jpg'
+            (d/a).write_bytes(b'first');(d/b).write_bytes(b'second')
+            self.assertTrue(self.lib.muse_photo_files_delete(tmp.encode(),b.encode()))
+            self.assertFalse((d/b).exists());self.assertEqual((d/'.trash'/b).read_bytes(),b'second')
+            self.assertEqual(self.select(d,b,1),(True,a,1,1))
+            self.assertTrue(self.lib.muse_photo_files_delete(tmp.encode(),a.encode()))
+            self.assertFalse(self.select(d,a,1)[0])
+            self.assertTrue(self.lib.muse_photo_files_restore(tmp.encode(),b.encode()))
+            self.assertEqual((d/b).read_bytes(),b'second');self.assertEqual(self.select(d,b,2),(True,b,1,1))
+    def test_delete_rejects_foreign_paths_and_never_overwrites(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d=Path(tmp);name='photo-'+f'{1:020}'+'.jpg';(d/name).write_bytes(b'original')
+            for bad in ['../'+name,'other.txt','',name+'/../x']:
+                self.assertFalse(self.lib.muse_photo_files_delete(tmp.encode(),bad.encode()))
+            self.assertTrue(self.lib.muse_photo_files_delete(tmp.encode(),name.encode()))
+            (d/name).write_bytes(b'new file')
+            self.assertFalse(self.lib.muse_photo_files_restore(tmp.encode(),name.encode()))
+            self.assertEqual((d/name).read_bytes(),b'new file')
+            self.assertEqual((d/'.trash'/name).read_bytes(),b'original')
 if __name__=='__main__':unittest.main()
