@@ -3,7 +3,7 @@
 from pathlib import Path
 import hashlib,stat,zipfile
 ROOT=Path(__file__).resolve().parents[1]
-NAME='Mosaico-USB-Setup-Mac-v1.0.0'
+NAME='Mosaico-USB-Setup-Mac-v1.0.1'
 SOURCE=ROOT/'mac-usb-setup'
 def build(destination=None):
  out=Path(destination) if destination else ROOT/'downloads'/(NAME+'.zip')

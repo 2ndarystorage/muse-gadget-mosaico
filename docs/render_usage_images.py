@@ -64,13 +64,13 @@ text(d,(65,748),'会話：AIボタンを押して話し、離す ／ 設定済�
 im.save(OUT/'home-controls.png')
 
 im,d=base('MacからUSBで初期設定','通常起動したMosaicoへ設定を送ります。キーはこの説明図には含まれません。',850)
-for i,(title,body) in enumerate([('USBでつなぐ','AIボタンを押さず、キャラクター画面で起動'),('設定画面を開く','「MosaicoをUSBでセットアップ.command」を開く'),('入力して保存','必要な項目だけ入力し「設定をUSBで保存」')]):
+for i,(title,body) in enumerate([('USBでつなぐ','AIボタンを押さず、キャラクター画面で起動'),('設定画面を開く','「Mosaico-USB-Setup.command」を開く'),('入力して保存','必要な項目だけ入力し「設定をUSBで保存」')]):
  yy=165+i*183;box(d,(45,yy,595,yy+153))
  d.ellipse((65,yy+20,109,yy+64),fill=BLUE);text(d,(79,yy+27),str(i+1),25,'white')
  text(d,(125,yy+24),title,29)
  # Keep long filenames readable on their own line.
  if i==1:
-  text(d,(67,yy+82),'MosaicoをUSBでセットアップ.command',21,MUTED)
+  text(d,(67,yy+82),'Mosaico-USB-Setup.command',21,MUTED)
  else:text(d,(67,yy+83),body,21,MUTED)
 box(d,(635,155,1235,739),'white',r=20)
 box(d,(635,155,1235,201),DARK,r=16);text(d,(658,168),'USBセットアップ（画面項目の説明図）',21,'white')

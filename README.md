@@ -1,5 +1,11 @@
 # Muse Gadget for ESP-Mosaico — きなこ
 
+![背景付ききなこの紹介用イラスト](docs/mosaico-store/images/cover-ja.png)
+
+**[きなこの紹介・使い方](docs/mosaico-store/README.md)** · **[English](docs/mosaico-store/README.en.md)** · **[简体中文](docs/mosaico-store/README.zh-CN.md)** · [Mosaico掲載用素材](docs/mosaico-store/Publishing-Guide.md)
+
+*カバーはAI生成の紹介用イラストです。実機画面ではありません。*
+
 ESP-Mosaicoの480×480タッチ画面に「きなこ」を表示し、声で会話できるアプリです。カメラで撮ったものの説明、ニュース・天気の読み上げ、写真の保存・閲覧にも対応しています。
 
 ## ダウンロード
@@ -7,8 +13,8 @@ ESP-Mosaicoの480×480タッチ画面に「きなこ」を表示し、声で会�
 | ファイル | 用途・バージョン |
 |---|---|
 | **[本体ファームウェアをダウンロード](https://github.com/2ndarystorage/muse-gadget-mosaico/raw/refs/heads/main/releases/Muse-Gadget-Mosaico-v2.2.2.irisfw)** | ESP-Mosaico用アプリ **v2.2.2**。Vibe ModeのSystem Updateからインストールします。 |
-| **[Mac用USBセットアップツールをダウンロード（ZIP）](https://github.com/2ndarystorage/muse-gadget-mosaico/raw/refs/heads/main/downloads/Mosaico-USB-Setup-Mac-v1.0.0.zip)** | Mac用ツール **v1.0.0**。Wi-Fi・Muse SDKトークン・APIキーなどをUSBで設定できます。**一般公開・ログイン不要**です。 |
-| [Mac用ツールの詳しい使い方](mac-usb-setup/はじめに.md) | 必要なもの、起動方法、設定の記憶、トラブル対応。ZIP内にも同梱しています。 |
+| **[Mac用USBセットアップツールをダウンロード（ZIP）](https://github.com/2ndarystorage/muse-gadget-mosaico/raw/refs/heads/main/downloads/Mosaico-USB-Setup-Mac-v1.0.1.zip)** | Mac用ツール **v1.0.1**。Wi-Fi・Muse SDKトークン・APIキーなどをUSBで設定できます。**一般公開・ログイン不要**です。 |
+| [Mac用ツールの詳しい使い方](mac-usb-setup/Getting-Started.md) | 必要なもの、起動方法、設定の記憶、トラブル対応。ZIP内にも同梱しています。 |
 
 Mac用ツールには **Python 3.9以降**が必要です。USB通信ライブラリは同梱しているため、別のGatewayやESP-IDF、pipでのライブラリ追加は不要です。
 
@@ -67,9 +73,9 @@ python3 mosaico.py iris system-update --bundle "/path/to/Muse-Gadget-Mosaico-v2.
 
 ![USB接続・Mac用ツールの起動・設定保存の操作説明図](docs/images/usb-setup.png)
 
-1. **[Mac用USBセットアップツール（ZIP）](https://github.com/2ndarystorage/muse-gadget-mosaico/raw/refs/heads/main/downloads/Mosaico-USB-Setup-Mac-v1.0.0.zip)**をダウンロードし、展開します。
+1. **[Mac用USBセットアップツール（ZIP）](https://github.com/2ndarystorage/muse-gadget-mosaico/raw/refs/heads/main/downloads/Mosaico-USB-Setup-Mac-v1.0.1.zip)**をダウンロードし、展開します。
 2. 本体をUSBでMacにつなぎ、通常起動します。ほかのMosaico開発ツール・Gatewayは終了してください。
-3. 展開したフォルダの **`MosaicoをUSBでセットアップ.command`** をダブルクリックします。Mac内のブラウザに設定画面が開きます。
+3. 展開したフォルダの **`Mosaico-USB-Setup.command`** をダブルクリックします。Mac内のブラウザに設定画面が開きます。
 4. Wi-Fiを変更する場合は **「Wi-Fiを追加・変更する」** にチェックし、SSIDとWi-Fiパスワードを入力します。
 5. **会話AI・読み上げ**を選び、必要なキーを貼り付けて **「設定をUSBで保存」** を押します。
 6. Muse SDKトークンを変更すると本体が再起動します。通常画面に戻ってから **「本体の状態を読み直す」** を押します。
@@ -95,7 +101,7 @@ python3 mosaico.py iris system-update --bundle "/path/to/Muse-Gadget-Mosaico-v2.
 - Wi-Fiパスワードを再利用するのは、保存したSSIDと同じ場合だけです。
 - 保存したキーの値は画面に表示しません。本体だけに保存されているキーをMacへ取り出すこともありません。
 
-詳しくは **[ZIP同梱の「はじめに」](mac-usb-setup/はじめに.md)** を参照してください。
+詳しくは **[ZIP同梱の「はじめに」](mac-usb-setup/Getting-Started.md)** を参照してください。
 
 ## 使い方
 
@@ -147,7 +153,7 @@ python3 mosaico.py iris system-update --bundle "/path/to/Muse-Gadget-Mosaico-v2.
 ## 現在の対応範囲
 
 - 本体ファームウェア：**v2.2.2**。カメラのハードウェアリセットと設定再適用を修正し、実機で撮影・保存・一覧閲覧後の再撮影を確認しています。
-- Mac用ツール：**v1.0.0**。USB通信・自動検出・GUI・キーチェーン保存に対応。設定画面はこのMac内の `127.0.0.1` で動作します。
+- Mac用ツール：**v1.0.1**。USB通信・自動検出・GUI・キーチェーン保存に対応。設定画面はこのMac内の `127.0.0.1` で動作します。
 - 電車運行情報はQR表示まで。本体による運行状況の取得・読み上げは未対応です。
 - この公開版は動画ファイルの追加・MP4再生、VOICEVOXによる読み上げには未対応です。
 

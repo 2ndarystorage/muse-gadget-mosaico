@@ -11,7 +11,7 @@ if [[ -n "$setup_python" ]]; then
   "$setup_python" mosaico_usb_setup.py "$@"
 else
   echo 'Python 3.9以降が必要です。https://www.python.org/downloads/macos/ からインストールしてください。'
-  echo '使い方は同じフォルダの「はじめに.md」を参照してください。'
+  echo '使い方は同じフォルダの「Getting-Started.md」を参照してください。'
 fi
 echo
 read -r '?Enterキーで閉じます。'

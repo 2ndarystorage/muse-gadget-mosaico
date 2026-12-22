@@ -1,4 +1,4 @@
-# Mosaico USBセットアップ for Mac v1.0.0
+# Mosaico USBセットアップ for Mac v1.0.1
 
 MacからUSBケーブルで、MosaicoのWi-Fi・Muse SDKトークン・OpenAI APIキー・Google TTSキーなどを設定するツールです。
 ブラウザ画面はこのMac内（127.0.0.1）で動きます。ESP-IDF、別のGateway、Homebrew、pipによるライブラリの追加インストールは不要です。
@@ -17,7 +17,7 @@ MacからUSBケーブルで、MosaicoのWi-Fi・Muse SDKトークン・OpenAI AP
 1. ZIPをダブルクリックして展開し、フォルダ全体を「書類」など書き込み可能な場所に置きます。
 2. MosaicoをUSBでMacに接続します。**AIボタンを押さずに通常起動**し、キャラクター画面を表示してください。
 3. ほかのMosaico開発ツール・USBミラー・Gatewayを終了してください。
-4. フォルダ内の **「MosaicoをUSBでセットアップ.command」**をダブルクリックします。ターミナルとブラウザが開きます。
+4. フォルダ内の **「Mosaico-USB-Setup.command」**をダブルクリックします。ターミナルとブラウザが開きます。
 5. Wi-Fiを変更する場合は「Wi-Fiを追加・変更する」にチェックし、SSIDとWi-Fiパスワードを入力します。
 6. 必要なAPIキーを貼り付け、会話AI・読み上げを選び、「設定をUSBで保存」を押します。**空欄のキーは本体の既存設定を変更しません。**
 7. Muse SDKトークンを保存すると本体が再起動します。通常画面に戻ってから「本体の状態を読み直す」を押してください。
