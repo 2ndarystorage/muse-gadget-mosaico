@@ -1,0 +1,94 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mosaico USBセットアップ</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;color:#172033;background:#eff3f8}body{max-width:900px;margin:32px auto;padding:0 20px}h1{font-size:28px;margin-bottom:6px}p{line-height:1.7}section{background:white;border-radius:16px;padding:24px;margin:18px 0;box-shadow:0 2px 10px #182a4410}h2{font-size:20px;margin:0 0 16px}label{display:block;font-weight:600;margin:16px 0 6px}input,select{font:inherit;width:100%;box-sizing:border-box;border:1px solid #b6c3d6;border-radius:8px;padding:11px;background:#fff;color:#172033}input[type=checkbox]{width:auto;margin-right:8px}button{font:inherit;border:0;border-radius:9px;background:#245bd7;color:white;padding:12px 20px;cursor:pointer}button.secondary{background:#e8eefb;color:#22477c}button:disabled{opacity:.5;cursor:wait}.row{display:grid;grid-template-columns:1fr 1fr;gap:20px}.note{color:#526179;font-size:14px}.status{white-space:pre-line;padding:16px;border-radius:12px;background:#e7eefb;line-height:1.7}.error{background:#ffe9e9;color:#8e1830}.actions{display:flex;gap:12px;flex-wrap:wrap}.sticky{position:sticky;bottom:0;background:#eff3f8ee;padding:18px 0;backdrop-filter:blur(12px)}details{margin:20px 0}summary{cursor:pointer;font-weight:bold}small{font-weight:400;color:#526179}#result{margin:12px 0;font-weight:600;white-space:pre-line}@media(max-width:650px){.row{grid-template-columns:1fr}body{margin:20px auto}section{padding:20px}}
+</style>
+<h1>Mosaico USBセットアップ</h1><p class="note">USB-Cデータケーブルで接続し、キャラクター画面で起動してください。Wi-FiやAPIキーをMacのキーチェーンに記憶し、次回は再入力せずにUSBで本体へ送れます。</p>
+<div id="state" class="status" role="status">本体を確認しています…</div><p id="result" role="status" aria-live="polite"></p>
+<div class="actions"><button id="reload" class="secondary" type="button">本体の状態を読み直す</button><button id="test" class="secondary" type="button">Museの接続を確認</button></div>
+<section aria-labelledby="memory_title"><h2 id="memory_title">Macに記憶した設定</h2>
+<p id="memory_state" class="status" role="status">キーチェーンを確認しています…</p>
+<p class="note">本体にだけ保存されているキーは読み出せません。初回だけ下に貼り付けて記憶してください。保存済みのキーそのものは画面へ表示しません。macOSのキーチェーン確認が出たら、内容を確認して許可してください。</p>
+<div class="actions"><button id="send_memory" type="button" disabled>記憶した設定を本体へ送る</button><button id="load_memory" class="secondary" type="button">記憶した入力内容を呼び出す</button><button id="forget_memory" class="secondary" type="button">Macの記憶を消す</button></div>
+<label><input id="remember_mac" type="checkbox" checked>入力した設定をMacに記憶する（キーチェーン）</label>
+<label><input id="use_remembered" type="checkbox" checked>空欄のキーにはMacに記憶したキーを使う</label>
+<p class="note">同じSSIDのWi-Fiパスワードも、再利用がオンなら空欄で再利用できます。Macの記憶を消しても本体の設定は消しません。</p></section>
+<section id="camera_section" hidden><h2>カメラで説明</h2><p class="note">押すと本体の付属カメラで1枚撮影し、画像をOpenAIへ送信します。説明はMosaicoの字幕と音声で返します。</p><button id="camera" type="button">撮影して何が写っているか説明</button><button id="gallery" type="button">本体の画像フォルダを開く</button></section>
+<form id="form" autocomplete="off">
+<section><h2>Wi-Fi</h2><label><input id="save_wifi" type="checkbox">Wi-Fiを追加・変更する</label><p class="note">既存のWi-Fiは維持します。新しいSSIDとパスワードを送ると、そのネットワークへ接続します。</p><button id="scan" class="secondary" type="button">近くのWi-Fiを検索</button><label for="networks">検索結果</label><select id="networks"><option value="">検索して選択、または下に直接入力</option></select><label for="ssid">SSID（ネットワーク名）</label><input id="ssid" maxlength="32"><label for="password">Wi-Fiパスワード</label><input id="password" type="password" autocomplete="new-password" maxlength="64"><p class="note">暗号化なしのネットワークは空欄。通常は8文字以上、64文字の場合は16進数のPSKを入力します。</p></section>
+<section><h2>会話と読み上げ</h2><div class="row"><div><label for="chat_provider">会話AI</label><select id="chat_provider"><option value="0">Muse</option><option value="1">ChatGPT</option></select></div><div><label for="tts_provider">読み上げ</label><select id="tts_provider"><option value="0">Google</option><option value="1">OpenAI</option><option value="2">字幕のみ</option></select></div></div><label for="model">ChatGPTの会話モデル</label><input id="model" value="gpt-4.1-mini" maxlength="63"><div class="row"><div><label><input id="speaker" type="checkbox" checked>スピーカーを有効にする</label><label for="volume">音量（0〜100）</label><input id="volume" type="number" min="0" max="100" value="60"></div><div><label><input id="wake_word" type="checkbox">「Hey Muse」で開始</label><label for="brightness">画面の明るさ（10〜100）</label><input id="brightness" type="number" min="10" max="100" value="80"></div></div><label for="sleep">自動スリープ</label><select id="sleep"><option value="0">しない</option><option value="30">30秒</option><option value="60" selected>1分</option><option value="120">2分</option><option value="300">5分</option><option value="600">10分</option></select></section>
+<section><h2>トークン・APIキー</h2><p class="note">記憶したキーの再利用がオンなら、空欄にはMacに記憶したキーを使います。オフなら本体のキーを変更しません。各サービスで発行済みのキーを入力してください。</p><label for="sdk_token">Muse SDKトークン <small>mgst_で始まる48文字</small></label><input id="sdk_token" type="password" autocomplete="new-password" maxlength="48"><label for="openai_key">OpenAI APIキー</label><input id="openai_key" type="password" autocomplete="new-password" maxlength="511"><label for="google_key">Google Cloud TTS APIキー</label><input id="google_key" type="password" autocomplete="new-password" maxlength="255"><p class="note">SDKトークンを変更すると本体が再起動します。Museアカウントとの紐づけは別の認証であり、SDKトークンだけで新しいアカウントへログインすることはできません。</p>
+<details><summary>Museの詳細設定（必要な場合のみ）</summary><p class="note">通常はペアリング済みの設定を使います。発行済みデバイストークンがある場合は、USBから入力できます。SDKトークンはこの欄に入れないでください。このツール自体はMuseのログイン・トークン発行を行いません。</p><label for="device_token">デバイストークン</label><input id="device_token" type="password" autocomplete="new-password" maxlength="1023"><label><input id="save_advanced" type="checkbox">サーバー・VM IDも更新する</label><label for="muse_server">Museサーバー（ホスト名）</label><input id="muse_server" maxlength="63" placeholder="空欄なら標準"><label for="vm_id">VM ID</label><input id="vm_id" maxlength="63" placeholder="任意"></details></section>
+<div class="sticky"><button id="save" type="submit" disabled>設定を本体へ送る</button><button id="remember_only" class="secondary" type="button">Macだけに記憶する</button><span class="note"> APIキーの入力欄にはモデル名を入れません。</span></div></form>
+<script>
+const token='__SESSION_TOKEN__';const $=id=>document.getElementById(id);let ready=false,busy=false;
+function message(text,error=false){$('result').textContent=text;$('result').className=error?'error':'';}
+async function api(data){const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Setup-Token':token},body:JSON.stringify(data)});const v=await r.json();if(!r.ok)throw new Error(v.error||'USB通信に失敗しました。');return v;}
+function key(v){return v?'設定済み':'未設定';}
+function fill(s,update=true){$('camera_section').hidden=!s.camera_enabled;const wifi=['無効','未設定','接続中','接続済み','接続失敗','圏外'][s.wifi_state]||'確認中';$('state').textContent=`Wi-Fi：${wifi}${s.ssid?' / '+s.ssid:''}${s.ip?' / '+s.ip:''}\nMuse SDK：${key(s.muse_configured)}　Museアプリ：${s.paired?'紐づけ済み':'未認証'}　Muse接続：${['未設定','Wi-Fi待ち','待機中','接続中','接続済み','接続失敗'][s.muse_state]||'確認中'}\nOpenAI：${key(s.openai_configured)}　Google TTS：${key(s.google_configured)}　端末トークン：${key(s.device_configured)}`+(s.sdk_changed?'\nSDKトークンが変更されています。Museアカウントの再認証が必要な場合があります。':'');$('state').className='status';if(update){if(![...$('sleep').options].some(o=>o.value===String(s.sleep)))$('sleep').add(new Option(`${s.sleep}秒`,String(s.sleep)));for(const id of ['chat_provider','tts_provider','model','volume','brightness','sleep','muse_server','vm_id'])$(id).value=s[id];for(const id of ['speaker','wake_word'])$(id).checked=!!s[id];}const list=$('networks');list.replaceChildren(new Option('検索して選択、またはSSIDを直接入力',''));for(const n of s.networks||[])list.add(new Option(`${n.ssid} (${n.rssi} dBm${n.secure?'・暗号化あり':''})`,n.ssid));ready=true;$('save').disabled=busy;}
+async function refresh(update=true){try{const s=await api({op:'status'});if(s.setup_version!==1)throw new Error('本体のUSBセットアップ機能が対応していません。');fill(s,update);return s;}catch(e){$('state').textContent=e.message;$('state').className='status error';$('save').disabled=true;ready=false;throw e;}}
+$('gallery').onclick=async()=>{try{await api({op:'gallery'});message('本体で保存画像を表示します。');}catch(e){message(e.message,true);}};
+$('camera').onclick=async()=>{try{$('camera').disabled=true;const r=await api({op:'camera'});if(!r.accepted)throw new Error('本体が会話・処理中です。待機中にもう一度押してください。');message('撮影・解析を開始しました。説明は本体の字幕と音声で確認してください。');}catch(e){message(e.message,true);}finally{$('camera').disabled=false;}};
+$('reload').onclick=()=>refresh().catch(e=>message(e.message,true));
+$('networks').onchange=()=>{if($('networks').value){$('ssid').value=$('networks').value;$('save_wifi').checked=true;}};
+$('scan').onclick=async()=>{try{const r=await api({op:'scan'});if(!r.accepted)throw new Error('検索を開始できません。Wi-Fiが無効の場合はSSIDを直接入力して保存してください。');message('Wi-Fiを検索しています…');await new Promise(r=>setTimeout(r,3500));await refresh(false);message('検索結果を更新しました。');}catch(e){message(e.message,true);}};
+$('test').onclick=async()=>{try{$('test').disabled=true;await api({op:'test'});message('Museへの接続を確認しています…');for(let i=0;i<13;i++){await new Promise(r=>setTimeout(r,2000));const s=await refresh(false);if(s.muse_state===4){message('Museとの接続に成功しました。');return;}if([0,1,5].includes(s.muse_state)){throw new Error(['Museの認証設定を確認してください。','Wi-Fiに接続されていません。','','','','Museに接続できませんでした。'][s.muse_state]);}}message('接続確認が時間切れになりました。',true);}catch(e){message(e.message,true);}finally{$('test').disabled=false;}};
+let remembered=null;
+async function memoryStatus(){
+ try{remembered=await api({op:'memory_status'});
+ const names={password:'Wi-Fiパスワード',sdk_token:'Muse SDKトークン',openai_key:'OpenAI APIキー',google_key:'Google TTSキー',device_token:'Museデバイストークン'};
+ const items=Object.entries(names).filter(([k])=>remembered.remembered[k]).map(([,v])=>v);
+ $('memory_state').textContent=remembered.available?`Macに記憶済み${remembered.ssid?'：'+remembered.ssid:''}\n${items.length?items.join(' / '):'会話・音量などの設定'}`:'まだ記憶した設定はありません。下の項目へ入力して記憶してください。';
+ $('memory_state').className='status';$('send_memory').disabled=!remembered.available||busy;
+ for(const id of ['password','sdk_token','openai_key','google_key','device_token'])$(id).placeholder=remembered.remembered[id]?'Macに記憶済み（再利用オンなら空欄でOK）':'';
+ return remembered;
+ }catch(e){$('memory_state').textContent=e.message;$('memory_state').className='status error';$('send_memory').disabled=true;throw e;}
+}
+function recall(s){
+ if(s.ssid){$('ssid').value=s.ssid;$('save_wifi').checked=true;}
+ for(const [k,v] of Object.entries(s.settings||{})){
+  if(['speaker','wake_word'].includes(k))$(k).checked=!!v;
+  else if($(k)){
+   if(k==='sleep'&&![...$('sleep').options].some(o=>o.value===String(v)))$('sleep').add(new Option(`${v}秒`,String(v)));
+   $(k).value=v;
+  }
+ }
+ $('use_remembered').checked=true;
+ if('muse_server' in s.settings||'vm_id' in s.settings)$('save_advanced').checked=true;
+}
+function collect(){
+ const d={};for(const id of ['chat_provider','tts_provider','volume','brightness','sleep'])d[id]=Number($(id).value);
+ d.model=$('model').value.trim();d.speaker=$('speaker').checked;d.wake_word=$('wake_word').checked;
+ if($('save_wifi').checked){d.ssid=$('ssid').value;d.password=$('password').value;
+  if(!d.ssid||new TextEncoder().encode(d.ssid).length>32)throw new Error('SSIDはUTF-8で32バイト以内で入力してください。');
+ }
+ for(const id of ['sdk_token','openai_key','google_key','device_token'])if($(id).value.trim())d[id]=$(id).value.trim();
+ if($('save_advanced').checked){d.muse_server=$('muse_server').value.trim();d.vm_id=$('vm_id').value.trim();}
+ d.remember_mac=$('remember_mac').checked;d.use_remembered=$('use_remembered').checked;return d;
+}
+function clearSecrets(){for(const id of ['password','sdk_token','openai_key','google_key','device_token'])$(id).value='';}
+function setBusy(value){busy=value;$('save').disabled=busy||!ready;$('remember_only').disabled=busy;$('send_memory').disabled=busy||!remembered?.available;$('forget_memory').disabled=busy;}
+async function saveSettings(localOnly=false){
+ if(busy||(!localOnly&&!ready))return;
+ let d;try{d={...collect(),op:localOnly?'remember':'set'};}catch(e){return message(e.message,true);}
+ setBusy(true);
+ try{
+  const result=await api(d);clearSecrets();$('save_wifi').checked=false;$('save_advanced').checked=false;
+  await memoryStatus();
+  message(localOnly?'Macのキーチェーンに記憶しました。次回は「記憶した設定を本体へ送る」で設定できます。':result.restart?'本体へ送信しました。SDKトークンの設定で本体が再起動します。':'本体へ設定を送信しました。'+(result.mac_saved?' Macにも記憶しました。':''));
+  if(!localOnly){await new Promise(r=>setTimeout(r,result.restart?5000:1200));await refresh();}
+ }catch(e){message(e.message,true);await memoryStatus().catch(()=>{});}finally{setBusy(false);}
+}
+$('form').onsubmit=e=>{e.preventDefault();saveSettings(false);};
+$('remember_only').onclick=()=>saveSettings(true);
+$('load_memory').onclick=async()=>{try{const s=await memoryStatus();if(!s.available)return message('記憶した設定がありません。',true);recall(s);message('入力内容を呼び出しました。キーは画面に出さず、送信時に再利用します。');}catch(e){message(e.message,true);}};
+$('send_memory').onclick=async()=>{
+ if(busy)return;setBusy(true);
+ try{const r=await api({op:'send_remembered'});message(r.restart?'記憶した設定を送信しました。本体が再起動します。':'記憶した設定を本体へ送信しました。');await new Promise(r=>setTimeout(r,r.restart?5000:1200));await refresh();}
+ catch(e){message(e.message,true);}finally{setBusy(false);}
+};
+$('forget_memory').onclick=async()=>{
+ if(busy||!confirm('Macのキーチェーンに記憶したWi-Fi・キー・設定を消します。本体の設定は変わりません。よろしいですか？'))return;
+ setBusy(true);try{await api({op:'forget_remembered'});await memoryStatus();message('Macの記憶を消しました。本体の設定は保持されています。');}catch(e){message(e.message,true);}finally{setBusy(false);}
+};
+(async()=>{try{const s=await memoryStatus();if(s.available)recall(s);}catch{}await refresh().catch(()=>{});})();
+</script></html>

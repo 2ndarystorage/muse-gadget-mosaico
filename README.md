@@ -1,163 +1,186 @@
-# Muse Gadget for ESP-Mosaico
+# Muse Gadget for ESP-Mosaico — きなこ
 
-ESP-Mosaico（ESP32-S31 / 16 MB）で動く音声ガジェットです。480×480タッチ画面にキャラクター「きなこ」を表示し、声で会話できます。
+ESP-Mosaicoの480×480タッチ画面に「きなこ」を表示し、声で会話できるアプリです。カメラで撮ったものの説明、ニュース・天気の読み上げ、写真の保存・閲覧にも対応しています。
 
-A voice gadget for ESP-Mosaico (ESP32-S31 / 16 MB). It shows the character “Kinako” on a 480×480 touch display and lets you talk by voice.
+## ダウンロード
 
-**最新版：v2.2.2** · [ファームウェアをダウンロード](releases/Muse-Gadget-Mosaico-v2.2.2.irisfw) · [初期設定](#初期設定--setup) · [使い方](#使い方--usage)
+| ファイル | 用途・バージョン |
+|---|---|
+| **[本体ファームウェアをダウンロード](https://github.com/2ndarystorage/muse-gadget-mosaico/raw/refs/heads/main/releases/Muse-Gadget-Mosaico-v2.2.2.irisfw)** | ESP-Mosaico用アプリ **v2.2.2**。Vibe ModeのSystem Updateからインストールします。 |
+| **[Mac用USBセットアップツールをダウンロード（ZIP）](https://github.com/2ndarystorage/muse-gadget-mosaico/raw/refs/heads/main/downloads/Mosaico-USB-Setup-Mac-v1.0.0.zip)** | Mac用ツール **v1.0.0**。Wi-Fi・Muse SDKトークン・APIキーなどをUSBで設定できます。**一般公開・ログイン不要**です。 |
+| [Mac用ツールの詳しい使い方](mac-usb-setup/はじめに.md) | 必要なもの、起動方法、設定の記憶、トラブル対応。ZIP内にも同梱しています。 |
 
-## できること / Features
+Mac用ツールには **Python 3.9以降**が必要です。USB通信ライブラリは同梱しているため、別のGatewayやESP-IDF、pipでのライブラリ追加は不要です。
 
-- **会話 / Chat** — AIボタン長押し、または「Hey Muse」で話しかける。会話AIは Muse / ChatGPT から選択
-  Push-to-talk with the AI button, or say “Hey Muse”. Chat AI: Muse or ChatGPT.
-- **読み上げ / Speech** — Google TTS / OpenAI TTS / Off、日本語字幕表示
-  Google TTS / OpenAI TTS / Off, with Japanese subtitles.
-- **カメラ / Camera** — 付属カメラで撮影し、見えたものを日本語で説明。写真は本体に保存・閲覧可能
-  Takes a photo with the attached camera, explains it in Japanese, and saves it on the device.
-- **ニュース / News** — 種類を選んでRSS見出しを読み上げ。川崎市の天気予報、田園都市線の公式運行情報QRも表示
-  Choose news categories, hear Kawasaki weather forecasts, or open official Tokyu service information via QR.
-- **見た目 / Appearance** — 背景9種、サングラス7種を切り替え可能（設定は本体に保存）
-  9 backgrounds and 7 sunglasses styles, saved on the device.
+**はじめて使う場合：** 本体アプリをインストール → 通常起動 → Mac用ツールでWi-Fi・キーを設定 → スマホのMuseアプリで登録、の順に進めます。
 
-## 必要なもの / Requirements
+[インストール](#本体にインストールする) · [初期設定](#macからusbで初期設定する) · [使い方](#使い方) · [困ったとき](#困ったとき) · [ビルド](#ソースからビルドする)
 
-- ESP-Mosaico 本体（Vibe Mode 0.2）
-- Wi-Fi
-- Muse SDKトークン（[発行ページ](https://gadgets.muse.ai/settings/sdk-tokens)）
-- 任意：OpenAI APIキー（ChatGPT・カメラ説明用）、Google Cloud TTS APIキー（読み上げ用）
+## できること
 
-- ESP-Mosaico device (Vibe Mode 0.2), Wi-Fi, and a Muse SDK token ([issue here](https://gadgets.muse.ai/settings/sdk-tokens))
-- Optional: OpenAI API key (ChatGPT / camera), Google Cloud TTS API key (speech)
+| 機能 | 内容 |
+|---|---|
+| 音声で会話 | AIボタンを押して話す、または設定で「Hey Muse」を有効化。会話AIはMuse／ChatGPTから選べます。 |
+| 日本語字幕・読み上げ | Google Cloud TTS／OpenAI TTS／字幕のみを選べます。音声認識はMuseを使用します。 |
+| カメラで説明 | 付属カメラで撮影し、OpenAIが写っているものを説明します。 |
+| 写真フォルダ | 撮影画像を本体に保存し、閲覧・削除・削除の取り消しができます。 |
+| ニュース・天気 | 種類を選んで読み上げ。初期地域は川崎市です。 |
+| 見た目の変更 | 背景9種、サングラス7種、追加画像3枚と24秒ごとの自動切り替え。 |
+| Macから設定 | USB経由で入力し、必要に応じてmacOSキーチェーンに記憶できます。 |
 
-> APIキーやトークンは各自で用意してください。本リポジトリには含まれません。
-> Bring your own keys/tokens. None are included in this repository.
+## 必要なもの
 
-## インストール / Install
+- ESP-Mosaico本体と、USB-Cの**データ対応**ケーブル。
+- インターネットに接続できるWi-Fi。
+- Museアプリ、Muse SDKトークン（[トークン発行ページ](https://gadgets.muse.ai/settings/sdk-tokens)）。
+- 使用する機能に応じて、OpenAI APIキーまたはGoogle Cloud TTS APIキー。
+- USBで初期設定する場合はMacとPython 3.9以降（[Pythonの入手先](https://www.python.org/downloads/macos/)）。
+- カメラ機能を使う場合はESP-Mosaico付属のカメラモジュール。
 
-1. USB-Cで接続し、AIボタンを押しながら電源を入れて Vibe Mode を起動
-2. ESP-Mosaico Vibe v26.0.3 で接続と `product_contract = esp-mosaico/v2` を確認
-3. リリースの `.irisfw` を System Update で書き込む
+キー・トークンは各自のアカウントで用意してください。配布ファイルには含まれていません。OpenAI・Googleなどの利用料金は、各サービスの契約に従います。
+
+## 本体にインストールする
+
+1. 上のダウンロード欄から、最新の `.irisfw` を保存します。
+2. USB-Cで接続し、**AIボタンを押しながら電源を入れてVibe Modeを起動**します。
+3. ESP-Mosaico Vibeで本体を接続し、**System Update**から `.irisfw` を選んでインストールします。
+4. 通常のキャラクター画面が出たら、左上のビルドバージョンを確認します。
+
+Mac用セットアップツールは、Wi-Fi・キーなどの設定用です。本体ファームウェアのインストールには、上記のSystem Updateを使います。
+
+<details>
+<summary>既存のMosaico開発環境から更新する場合</summary>
+
+接続先の `product_contract = esp-mosaico/v2` を確認し、`mosaico.py` のある開発ワークスペースから実行します。
 
 ```sh
-python3 mosaico.py iris system-update --bundle "/path/to/Muse-Gadget-Mosaico.irisfw"
+python3 mosaico.py iris system-update --bundle "/path/to/Muse-Gadget-Mosaico-v2.2.2.irisfw"
 ```
 
-1. Connect via USB-C, power on while holding the AI button to enter Vibe Mode.
-2. In ESP-Mosaico Vibe v26.0.3, verify the connection and `product_contract = esp-mosaico/v2`.
-3. Install the release `.irisfw` via System Update (do not use `idf.py flash`).
+保持型Vibe Modeの構成では、`idf.py flash` やフラッシュ全体の消去を行わず、System Updateを使用してください。
 
-## 初期設定 / Setup
+</details>
 
-**設定するときはVibe Modeではなく、キャラクター画面で通常起動してください。**
-Use normal mode (the character screen) for USB setup; Vibe Mode is for firmware installation.
+## MacからUSBで初期設定する
 
-![MacからUSBでWi-Fi・会話AI・APIキーを設定する手順の説明図](docs/images/usb-setup.png)
+**設定するときはAIボタンを押さず、キャラクター画面で通常起動してください。**
 
-1. USB-CのデータケーブルでMacとMosaicoを接続し、AIボタンを押さずに起動します。
-2. リポジトリ内の [`MosaicoをUSBでセットアップ.command`](MosaicoをUSBでセットアップ.command) を開きます。Mac内のブラウザに設定画面が開きます。
-3. **Wi-Fiを追加・変更する**にチェックし、SSIDとWi-Fiパスワードを入力します。
-4. **会話AI**と**読み上げ**を選び、必要なトークン・APIキーをそれぞれの欄に入力します。
-5. **設定をUSBで保存**を押します。SDKトークンを変更した場合は、本体が再起動してキャラクター画面に戻るまで待ちます。
-6. 音声認識・Museの会話を使うには、スマホのMuseアプリで **Settings → Devices → Developer mode** を有効にし、`MuseGadget-XXXXXX` を追加します。SDKトークンの保存とMuseアカウントの認証は別の手順です。
+![USB接続・Mac用ツールの起動・設定保存の操作説明図](docs/images/usb-setup.png)
 
-| 入力するもの | 用途 |
+1. **[Mac用USBセットアップツール（ZIP）](https://github.com/2ndarystorage/muse-gadget-mosaico/raw/refs/heads/main/downloads/Mosaico-USB-Setup-Mac-v1.0.0.zip)**をダウンロードし、展開します。
+2. 本体をUSBでMacにつなぎ、通常起動します。ほかのMosaico開発ツール・Gatewayは終了してください。
+3. 展開したフォルダの **`MosaicoをUSBでセットアップ.command`** をダブルクリックします。Mac内のブラウザに設定画面が開きます。
+4. Wi-Fiを変更する場合は **「Wi-Fiを追加・変更する」** にチェックし、SSIDとWi-Fiパスワードを入力します。
+5. **会話AI・読み上げ**を選び、必要なキーを貼り付けて **「設定をUSBで保存」** を押します。
+6. Muse SDKトークンを変更すると本体が再起動します。通常画面に戻ってから **「本体の状態を読み直す」** を押します。
+7. 音声認識・Museとの会話を使うには、スマホのMuseアプリでもデバイス登録を行います。対応するアプリでは **Settings → Devices → Developer mode** を有効にし、`MuseGadget-XXXXXX` を追加します。
+
+`.command`だけを取り出さず、Python・HTML・vendorフォルダを含む**展開フォルダ全体**を保管してください。接続するMosaicoは1台にすると自動検出できます。終了は起動したターミナルで **Control+C** です。
+
+### どのキーを入力するか
+
+| 設定項目 | 用途 |
 |---|---|
-| Muse SDKトークン | Museとの接続に使用。スマホ側のアカウント認証も必要です。 |
-| OpenAI APIキー | ChatGPTとの会話、カメラ画像の説明、OpenAI TTSに使用。 |
-| Google Cloud TTS APIキー | 読み上げでGoogleを選んだときに使用。 |
-| ChatGPTの会話モデル | モデル名を入力。初期値は `gpt-4.1-mini`。APIキーとは別の欄です。 |
+| Muse SDKトークン | Muse SDKとの接続に使用。スマホのMuseアプリ側の登録・認証も必要です。 |
+| OpenAI APIキー | ChatGPTとの会話、カメラ画像の説明、OpenAI TTS。 |
+| Google Cloud TTS APIキー | 読み上げでGoogleを選んだ場合に使用。 |
+| ChatGPTの会話モデル | 初期値は `gpt-4.1-mini`。APIキーとは別の入力欄です。 |
+| Museデバイストークン・接続先 | お使いの接続先で発行・指定された場合のみ入力します。SDKトークンとは別です。 |
 
-保存済みのキーを読み出して表示することはありません。空欄のキーは変更しません。キーは本体のNVSに保存され、各サービスへの接続時に使用します。
-Saved keys are not displayed; blank key fields keep their current values. Keys are stored in device NVS and used to connect to their services.
+### 次回から入力を省く
 
-Mac側にはPython 3とMosaicoのUSB通信ツールが必要です。ツールを自動で見つけられない場合は、`mosaico.py` のあるワークスペースを指定して起動します。
-Python 3 and the Mosaico USB tools are required. If the launcher cannot locate the tools, specify the workspace containing `mosaico.py`:
+- **「Macに記憶する」**をオンにすると、Wi-Fi・APIキーなどをmacOSログインキーチェーンへ保存します。
+- **「記憶した設定を本体へ送る」**で再入力せずに送信できます。
+- 空欄のキーは本体の設定を変更しません。**「記憶したキーを使う」**がオンの場合は、Macに保存したキーを送ります。
+- Wi-Fiパスワードを再利用するのは、保存したSSIDと同じ場合だけです。
+- 保存したキーの値は画面に表示しません。本体だけに保存されているキーをMacへ取り出すこともありません。
 
-```sh
-python3 mosaico_usb_setup.py --tool-root "/path/to/mosaico-workspace"
-```
+詳しくは **[ZIP同梱の「はじめに」](mac-usb-setup/はじめに.md)** を参照してください。
 
-## 使い方 / Usage
+## 使い方
 
-以下の画像は**現在のコードを基にした操作説明図**です。実機写真・スクリーンショットではありません。画面の一部を省略しています。
-The images below are instructional diagrams based on the current code, not device photographs or screenshots. Some screen elements are omitted.
+以下の画像はコードを基にした**操作説明図**です。実機写真・スクリーンショットではなく、画面の一部を省略しています。
 
-### ホーム画面 / Home screen
+### ホーム画面
 
-![ホーム画面のカメラ・背景・サングラス・ニュース・画像フォルダの操作位置](docs/images/home-controls.png)
+![ホーム画面のカメラ・表示画像・背景・サングラス・ニュース・写真フォルダの配置](docs/images/home-controls.png)
 
-| 操作したいこと | 操作方法 |
+| 操作 | 方法 |
 |---|---|
-| AIと会話する | **AIボタンを押して話し、離す**と送信します。設定で有効にしていれば **「Hey Muse」** でも開始できます。 |
-| 本体の設定を開く | ホーム画面を**左へスワイプ**します。ホームへ戻るときは右へスワイプします。 |
-| 背景を変える | 左下の**背景アイコン**をタップ。9種類を順番に切り替えます。 |
-| サングラスを変える | 背景アイコンの右隣をタップ。黒・オレンジと追加5色の計7種類です。アイコンは次に切り替わる色を示します。 |
-| ビルドバージョンを確認する | ホーム画面の左上に `v2.2.2` のように小さく表示します。実行中のファームウェアのバージョンです。 |
-| 通常画面の画像を変える | **表示画像**をタップ。従来のキャラクター、追加画像3枚、3枚の自動切り替え（24秒間隔）の順です。背景・サングラスを押すと従来の表示へ戻ります。 |
-| ニュースを聞く | **ニュース**をタップし、次のメニューから種類を選びます。RSS・気象庁のデータを直接取得し、選択中のTTSで読み上げます。 |
+| AIと会話する | **AIボタンを押して話し、離す**と送信。設定済みなら「Hey Muse」でも開始できます。 |
+| 本体設定を開く | ホームを左へスワイプ。右へスワイプすると戻ります。 |
+| 背景を変える | 左下の背景アイコンをタップ。9種類を順番に切り替えます。 |
+| サングラスを変える | 背景の右隣をタップ。7色から切り替えます。アイコンは次に切り替わる色です。 |
+| 表示画像を変える | **「表示画像」**で、キャラクター→追加画像3枚→24秒ごとの自動切り替えを選びます。背景・サングラス操作で従来表示に戻ります。 |
+| ニュースを聞く | **「ニュース」**から種類を選びます。 |
+| 写真を見る | ニュースの右隣のフォルダアイコンをタップします。 |
+| バージョンを見る | ホーム左上に実行中のビルドバージョンを小さく表示します。 |
 
-Hold the AI button while speaking and release it to send. “Hey Muse” works when enabled. Swipe left for settings. The bottom buttons cycle backgrounds and sunglasses, read news, and open the photo folder.
+### ニュース・天気・運行情報
 
-### ニュースメニュー
+ニュースメニューには、次の10項目があります。
 
-ニュース速報／AIニュース／芸能ニュース／経済ニュース／地方ニュース／京都サンガニュース／天気予報／電車運行情報／その他／設定を表示します。
+**ニュース速報／AIニュース／芸能ニュース／経済ニュース／地方ニュース／京都サンガニュース／天気予報／電車運行情報／その他／設定**
 
-- **地方・天気**の初期地域は神奈川県川崎市。天気は気象庁の神奈川県東部の予報です。
-- **電車運行情報**は田園都市線向け。東急電鉄の公式運行情報へ進むQRコードをスマホで読み取ります。本体による運行状況の取得・読み上げは未対応です。
-- **その他**はスポーツ、科学・文化、国際ニュース。
-- **設定**で見出し件数（1〜3件）、地域、読み上げ方法を変更します。読み上げ設定は会話と共通です。
-- 速報・経済などはNHK、AIはITmedia、芸能はYahoo!、地方・京都サンガはGoogleニュースRSSを使用します。取得できないときはエラーを表示します。
+- **地方・天気：** 初期地域は神奈川県川崎市。天気は気象庁の神奈川県東部の予報を使用します。
+- **設定：** 見出し件数（1〜3件）、地域、読み上げ方法を変更できます。読み上げの設定は会話と共通です。
+- **その他：** スポーツ、科学・文化、国際ニュースを選べます。
+- **電車運行情報：** 田園都市線向けに、東急公式の運行情報を開くQRを表示します。スマホで読み取って確認します。
 
-### カメラで説明・写真を確認 / Camera and saved photos
+ニュースはNHK・ITmedia・Yahoo!・GoogleニュースのRSS、天気は気象庁のデータを直接取得します。会話AIによる文章生成を介さず、取得した見出し・予報を読み上げます。取得に失敗した場合はエラーを表示します。
 
-![撮影・10秒間の写真表示・保存画像フォルダでの閲覧の流れ](docs/images/camera-album.png)
+### カメラで説明・写真を保存する
 
-1. **電源を切った状態で**、付属カメラを画面正面から見て**左側の拡張スロット**へ取り付けます。
+![撮影・10秒間の写真表示・写真フォルダでの閲覧と削除の流れ](docs/images/camera-album.png)
+
+1. **電源を切ってから**、付属カメラを画面正面から見て**左側の拡張スロット**に装着します。
 2. 通常起動し、Wi-FiとOpenAI APIキーを設定します。
-3. ホームの**カメラ**をタップします。「何が見える」「カメラで説明」と話して開始することもできます。
-4. 写真を保存し、画面へ**10秒間**表示してから、元のキャラクター・背景に自動で戻ります。AIによる説明は字幕と、選択中のTTSで返します。保存処理には数秒かかる場合があります。
-5. 保存画像は、**ニュースの右隣のフォルダアイコン**をタップして開きます。**新しい画像／古い画像**で移動し、**削除**→**削除する**で現在の写真を削除できます。**元に戻す**で直前の削除を取り消せます。**閉じる**でホームへ戻ります。フォルダ閲覧中は10秒で閉じません。
+3. ホームの **「カメラ」** をタップ。「何が見える」「カメラで説明」と話して開始することもできます。
+4. 撮影画像を本体へ保存し、約10秒間表示して元の背景に戻ります。説明は字幕と、選択中のTTSで返します。
+5. 写真フォルダの **「新しい画像／古い画像」** で移動し、**「閉じる」** でホームへ戻ります。閲覧中は10秒で閉じません。
+6. **「削除」→「削除する」** で現在の写真を削除できます。**「元に戻す」** で取り消せます。
 
-削除画像は同じ保存領域の `.trash` に移動するため、取り消せます。完全消去や容量の解放は行いません。動画ファイルの追加・MP4再生は、この版では未対応です。
+会話AIがMuseでも、ホームのカメラ機能による画像説明には **OpenAI** を使用します。撮影画像はOpenAIへ送信され、本体の `/nand/data/photos/` にもJPEGで保存されます。
 
-撮影画像は本体の `/nand/data/photos/` にJPEGで保存され、再起動後も残ります。既存画像を自動で削除したり、保存領域を自動初期化したりしません。
+削除は同じ保存領域の `.trash` への移動です。取り消せますが、完全消去や容量の解放は行いません。
 
-会話AIがMuseでも、**ホームのカメラボタンによる画像の説明にはOpenAIを使用**します。通常会話の音声認識はMuseを使用します。
+## 現在の対応範囲
 
-With power off, attach the camera to the left expansion slot. Configure Wi-Fi and an OpenAI API key, then tap **カメラ**. The photo is shown for 10 seconds and saved as JPEG. Tap the folder next to **ニュース** to browse; use **閉じる** to return. The home-screen camera button uses OpenAI even when Muse is selected for normal conversation.
+- 本体ファームウェア：**v2.2.2**。カメラのハードウェアリセットと設定再適用を修正し、実機で撮影・保存・一覧閲覧後の再撮影を確認しています。
+- Mac用ツール：**v1.0.0**。USB通信・自動検出・GUI・キーチェーン保存に対応。設定画面はこのMac内の `127.0.0.1` で動作します。
+- 電車運行情報はQR表示まで。本体による運行状況の取得・読み上げは未対応です。
+- この公開版は動画ファイルの追加・MP4再生、VOICEVOXによる読み上げには未対応です。
 
-### 困ったとき / Troubleshooting
+## 困ったとき
 
 | 症状 | 確認すること |
 |---|---|
-| USB設定画面から通信できない | データ対応USBケーブルで接続し、本体をキャラクター画面で起動してください。Mac側のMosaicoツールの場所も確認します。 |
-| 説明の字幕は出るが無音 | スピーカーの有効化・音量・読み上げの選択・選択したTTSのAPIキーを確認します。 |
-| 更新直後に「カメラから画像が届きません」 | v2.2.2では撮影前のハードウェアリセットと設定再適用を追加しました。実機で更新直後の撮影、および画像一覧を開いた後の再撮影・保存を確認しています。改善しない場合は電源・USBを切って10秒後に再起動してください。 |
-| 更新後、または保存・閲覧後に撮影できない | v2.2.2へ更新してください。撮影前にSC101IOTをハードウェアリセットし、解除後に設定を再適用します。NANDとカメラのDMA共有制御も維持しています。 |
-| 起動を繰り返す | まず充電とUSB給電状態を確認してください。低残量時の報告がありますが、原因は未確定です。再発する場合は、表示画面と発生時の操作を記録してください。 |
+| Mac用ツールのダウンロード先が分からない | このページ上部の **「Mac用USBセットアップツール（ZIP）」** をダウンロードしてください。 |
+| `.command`が開かない | Python 3.9以降を確認。展開フォルダで `python3 mosaico_usb_setup.py` を実行する方法もあります。 |
+| USBで本体が見つからない | データ対応ケーブル、通常起動、Mosaicoが1台だけ接続されていることを確認します。ほかのGateway・開発ツールは終了してください。 |
+| USBで保存できない | 本体v1.9.0以降が必要です。最新版へ更新し、キャラクター画面で再試行します。 |
+| SDKトークンを保存しても会話できない | Wi-Fi接続とスマホのMuseアプリ側のデバイス登録・認証を確認します。 |
+| 字幕は出るが無音 | スピーカー有効化・音量・読み上げの選択・対応するTTSのAPIキーを確認します。 |
+| カメラから画像が届かない | v2.2.2以降へ更新。改善しない場合は電源・USBを切って10秒後に通常起動してください。 |
+| 起動を繰り返す | まず充電・USB給電を確認します。低残量時の報告がありますが、原因は未確定です。再発する場合は画面と発生時の操作を記録してください。 |
 
-v2.2.2 resets the SC101IOT sensor before reapplying its format on each capture. The v2.1.1 DMA sharing fix after photo storage or browsing is retained. If a hardware fault persists, fully power off and disconnect USB for 10 seconds before starting normally. Repeated-start reports at low battery remain under investigation; check charging and USB power first.
+## ソースからビルドする
 
-## ソースからビルド / Build from source
-
-ESP-IDF（commit `7b9cc1ac`）の ESP32-S31 環境で：
+ESP32-S31対応のESP-IDF（検証済みcommit：`7b9cc1ac`）を有効にした環境で実行します。Pythonの `cryptography` が必要です。
 
 ```sh
-bash rebuild.sh   # 出力 / output: esp32/build/*.irisfw
+bash rebuild.sh
+python3 verify.py
 ```
 
-Python `cryptography` が必要です。
-Requires Python `cryptography`.
+出力は `esp32/build/Muse-Gadget-Mosaico-v2.2.2.irisfw` です。ビルド済みファイルを使う場合、この手順は不要です。
 
-## 注意 / Notes
+Mac用ZIPを再生成する場合：
 
-- OpenAI / Google のAPI利用料は各自の負担です。
-  You pay your own OpenAI / Google API usage.
-- カメラ画像は説明のために OpenAI へ送信されます。本体にも JPEG で保存されます。
-  Camera images are sent to OpenAI for description and also saved on the device as JPEG.
-- 最新ファームウェアは **v2.2.2**。
-  Latest firmware: **v2.2.2**.
+```sh
+python3 tools/build_mac_usb_setup.py
+```
 
-## ライセンス / License
+## ライセンス
 
-[LICENSE](LICENSE) を参照してください。 / See [LICENSE](LICENSE).
+アプリは [LICENSE](LICENSE) を参照してください。Mac用ツールの同梱ライブラリは [THIRD_PARTY_NOTICES.md](mac-usb-setup/THIRD_PARTY_NOTICES.md) に記載しています。
