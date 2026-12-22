@@ -10,6 +10,8 @@ ESP-Mosaicoの480×480タッチ画面に「きなこ」を表示し、声で会�
 
 ## ダウンロード
 
+**最新開発版： [v2.3.0-beta2（Pre-release）](https://github.com/2ndarystorage/muse-gadget-mosaico/releases/tag/v2.3.0-beta2)**。アプリ本体の `.irisfw` と、紹介文・画像・Mac用ツールをまとめた `-IDEA.zip` を配布しています。[形式の違いと公開方法](docs/mosaico-store/Package-Formats.md)。以下の機能説明・通常配布リンクは公開版v2.2.2を基準にしています。
+
 | ファイル | 用途・バージョン |
 |---|---|
 | **[本体ファームウェアをダウンロード](https://github.com/2ndarystorage/muse-gadget-mosaico/raw/refs/heads/main/releases/Muse-Gadget-Mosaico-v2.2.2.irisfw)** | ESP-Mosaico用アプリ **v2.2.2**。Vibe ModeのSystem Updateからインストールします。 |
