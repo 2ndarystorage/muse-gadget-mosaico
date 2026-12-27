@@ -25,7 +25,7 @@ Kinako turns your ESP-Mosaico into a friendly voice companion with a 480×480 to
 ## 🚀 Three steps to get started
 
 1. **Install the app.** [Download firmware v2.2.2](https://github.com/2ndarystorage/muse-gadget-mosaico/raw/refs/heads/main/releases/Muse-Gadget-Mosaico-v2.2.2.irisfw). Connect a USB-C data cable, hold the AI button while powering on to enter Vibe Mode, and select the `.irisfw` using **System Update** in ESP-Mosaico Vibe.
-2. **Set it up from your Mac.** [Download Mac USB Setup v1.0.1](https://github.com/2ndarystorage/muse-gadget-mosaico/raw/refs/heads/main/downloads/Mosaico-USB-Setup-Mac-v1.0.1.zip), extract the ZIP, and open **`Mosaico-USB-Setup.command`** while Mosaico is running normally. Enter Wi-Fi and the keys you need, then save over USB. Requires **Python 3.9+**; keep the extracted folder together. Register/authenticate the device in the Muse phone app too.
+2. **Set it up from your Mac.** [Download Mac USB Setup v1.0.2](https://github.com/2ndarystorage/muse-gadget-mosaico/raw/refs/heads/main/downloads/Mosaico-USB-Setup-Mac-v1.0.2.zip), extract the ZIP, and open **`Mosaico-USB-Setup.command`** while Mosaico is running normally. Enter Wi-Fi and the keys you need, then save over USB. Requires **Python 3.9+**; keep the extracted folder together. Register/authenticate the device in the Muse phone app too.
 3. **Say hello.** Hold the AI button while speaking, then release to send. You can also enable the “Hey Muse” wake word in settings.
 
 [Detailed Mac setup guide (Japanese)](../../mac-usb-setup/Getting-Started.md)

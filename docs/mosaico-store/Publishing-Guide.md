@@ -13,7 +13,7 @@
 | English summary | Meet Kinako, your little desk companion for ESP-Mosaico. Talk with AI, explore camera photos, and listen to news and weather. Set up Wi-Fi and keys over USB from your Mac. |
 | 中文简介 | Kinako，你的ESP-Mosaico桌面小伙伴。语音聊天、照片解说、新闻与天气朗读，还能在Mac上通过USB设置Wi-Fi和密钥。 |
 | 対応ファームウェア | 公開版 v2.2.2 |
-| 添付ツール | Mosaico-USB-Setup-Mac-v1.0.1.zip |
+| 添付ツール | Mosaico-USB-Setup-Mac-v1.0.2.zip |
 
 ## 原稿
 
@@ -38,7 +38,7 @@
 
 メイン画像はAI生成の紹介用イラスト、操作画像は説明図です。実機スクリーンショットとして掲載しないでください。公開版未対応の動画・VOICEVOX・言語切り替えは対応機能として載せません。実機キャプチャGIFは別途検証・撮影が必要です。
 
-## ファイル名の変更（ツール v1.0.1）
+## ファイル名の変更（ツール v1.0.2）
 
 | 従来名 | 現在名 |
 |---|---|
@@ -51,4 +51,4 @@
 | 背景バリエーション.png | background-variations.png |
 | VOICEVOX導入案.md | VOICEVOX-Integration-Plan.md |
 
-Mac用ZIP v1.0.1とREADMEは新しい名前に統一しています。既に公開済みのv1.0.0 ZIPは、以前の配布内容を保持するためそのまま残しています。
+Mac用ZIP v1.0.2とREADMEは新しい名前に統一しています。既に公開済みのv1.0.0 ZIPは、以前の配布内容を保持するためそのまま残しています。

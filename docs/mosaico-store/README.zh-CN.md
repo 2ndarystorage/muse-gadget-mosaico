@@ -25,7 +25,7 @@
 ## 🚀 三步开始
 
 1. **安装应用。** [下载固件v2.2.2](https://github.com/2ndarystorage/muse-gadget-mosaico/raw/refs/heads/main/releases/Muse-Gadget-Mosaico-v2.2.2.irisfw)。通过USB-C数据线连接，按住AI按钮开机进入 **Vibe Mode**，在ESP-Mosaico Vibe的 **System Update** 中选择`.irisfw`文件。
-2. **通过Mac设置。** [下载Mac USB设置工具v1.0.1](https://github.com/2ndarystorage/muse-gadget-mosaico/raw/refs/heads/main/downloads/Mosaico-USB-Setup-Mac-v1.0.1.zip)，解压并保留整个文件夹。在Mosaico正常启动后，打开 **`Mosaico-USB-Setup.command`**，输入Wi-Fi和所需密钥，保存到设备。Mac需安装 **Python 3.9及以上**。还需在手机Muse应用中注册并认证设备。
+2. **通过Mac设置。** [下载Mac USB设置工具v1.0.2](https://github.com/2ndarystorage/muse-gadget-mosaico/raw/refs/heads/main/downloads/Mosaico-USB-Setup-Mac-v1.0.2.zip)，解压并保留整个文件夹。在Mosaico正常启动后，打开 **`Mosaico-USB-Setup.command`**，输入Wi-Fi和所需密钥，保存到设备。Mac需安装 **Python 3.9及以上**。还需在手机Muse应用中注册并认证设备。
 3. **开始聊天。** 按住AI按钮说话，松开后发送。也可在设置中启用“Hey Muse”唤醒词。
 
 [Mac设置详细指南（日语）](../../mac-usb-setup/Getting-Started.md)

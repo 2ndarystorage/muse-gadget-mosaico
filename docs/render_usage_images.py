@@ -64,7 +64,7 @@ text(d,(65,748),'会話：AIボタンを押して話し、離す ／ 設定済�
 im.save(OUT/'home-controls.png')
 
 im,d=base('MacからUSBで初期設定','通常起動したMosaicoへ設定を送ります。キーはこの説明図には含まれません。',850)
-for i,(title,body) in enumerate([('USBでつなぐ','AIボタンを押さず、キャラクター画面で起動'),('設定画面を開く','「Mosaico-USB-Setup.command」を開く'),('入力して保存','必要な項目だけ入力し「設定をUSBで保存」')]):
+for i,(title,body) in enumerate([('USBでつなぐ','AIボタンを押さず、キャラクター画面で起動'),('設定画面を開く','「Mosaico-USB-Setup.command」を開く'),('入力して保存','必要な項目だけ入力し「設定を本体へ送る」')]):
  yy=165+i*183;box(d,(45,yy,595,yy+153))
  d.ellipse((65,yy+20,109,yy+64),fill=BLUE);text(d,(79,yy+27),str(i+1),25,'white')
  text(d,(125,yy+24),title,29)
@@ -78,7 +78,7 @@ rows=[('Wi-Fi','SSIDとWi-Fiパスワード'),('会話AI / 読み上げ','Muse �
 for i,(a,b) in enumerate(rows):
  yy=222+i*84;text(d,(659,yy),a,20)
  box(d,(658,yy+30,1210,yy+67),'#EDF2F8',r=7);text(d,(672,yy+39),b,18,MUTED)
-label(d,(659,666,552,48),'設定をUSBで保存',24,BLUE)
+label(d,(659,666,552,48),'設定を本体へ送る',24,BLUE)
 text(d,(49,777),'APIキー欄とモデル名欄は別です。空欄のキーは変更しません。',23)
 text(d,(49,815),'SDKトークンを変更すると本体が再起動します。キャラクター画面に戻るまで待ちます。',20,MUTED)
 im.save(OUT/'usb-setup.png')

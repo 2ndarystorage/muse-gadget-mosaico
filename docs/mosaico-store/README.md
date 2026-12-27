@@ -31,9 +31,9 @@ USB-Cデータケーブルで接続し、AIボタンを押しながら電源を�
 
 ### 2. Macから、まとめて設定
 
-**[Mac用USBセットアップツール v1.0.1（ZIP）をダウンロード](https://github.com/2ndarystorage/muse-gadget-mosaico/raw/refs/heads/main/downloads/Mosaico-USB-Setup-Mac-v1.0.1.zip)**
+**[Mac用USBセットアップツール v1.0.2（ZIP）をダウンロード](https://github.com/2ndarystorage/muse-gadget-mosaico/raw/refs/heads/main/downloads/Mosaico-USB-Setup-Mac-v1.0.2.zip)**
 
-ZIPを展開し、通常起動中のMosaicoをUSBで接続。**`Mosaico-USB-Setup.command`** を開き、Wi-Fi・Muse SDKトークン・必要なAPIキーを入力して **「設定をUSBで保存」** を押します。Macは **Python 3.9以降**が必要です。フォルダ全体を保管してください。
+ZIPを展開し、通常起動中のMosaicoをUSBで接続。**`Mosaico-USB-Setup.command`** を開き、Wi-Fi・Muse SDKトークン・必要なAPIキーを入力して **「設定を本体へ送る」** を押します。Macは **Python 3.9以降**が必要です。フォルダ全体を保管してください。
 
 希望すれば **「Macに記憶する」** でmacOSキーチェーンへ保存でき、次回の入力を省けます。スマホのMuseアプリでのデバイス登録・認証も行ってください。
 

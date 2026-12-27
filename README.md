@@ -15,12 +15,14 @@ ESP-Mosaicoの480×480タッチ画面に「きなこ」を表示し、声で会�
 | ファイル | 用途・バージョン |
 |---|---|
 | **[本体ファームウェアをダウンロード](https://github.com/2ndarystorage/muse-gadget-mosaico/raw/refs/heads/main/releases/Muse-Gadget-Mosaico-v2.2.2.irisfw)** | ESP-Mosaico用アプリ **v2.2.2**。Vibe ModeのSystem Updateからインストールします。 |
-| **[Mac用USBセットアップツールをダウンロード（ZIP）](https://github.com/2ndarystorage/muse-gadget-mosaico/raw/refs/heads/main/downloads/Mosaico-USB-Setup-Mac-v1.0.1.zip)** | Mac用ツール **v1.0.1**。Wi-Fi・Muse SDKトークン・APIキーなどをUSBで設定できます。**一般公開・ログイン不要**です。 |
+| **[Mac用USBセットアップツールをダウンロード（ZIP）](https://github.com/2ndarystorage/muse-gadget-mosaico/raw/refs/heads/main/downloads/Mosaico-USB-Setup-Mac-v1.0.2.zip)** | Mac用ツール **v1.0.2**。Wi-Fi・Muse SDKトークン・APIキーなどをUSBで設定できます。**一般公開・ログイン不要**です。 |
 | [Mac用ツールの詳しい使い方](mac-usb-setup/Getting-Started.md) | 必要なもの、起動方法、設定の記憶、トラブル対応。ZIP内にも同梱しています。 |
 
 Mac用ツールには **Python 3.9以降**が必要です。USB通信ライブラリは同梱しているため、別のGatewayやESP-IDF、pipでのライブラリ追加は不要です。
 
-**はじめて使う場合：** 本体アプリをインストール → 通常起動 → Mac用ツールでWi-Fi・キーを設定 → スマホのMuseアプリで登録、の順に進めます。
+**[初めての方はこちら：Wi-Fi・トークン・APIキーの設定を5ステップで案内](#macからusbで初期設定する)**
+
+本体へアプリを入れたら、通常のキャラクター画面で起動して初期設定へ進みます。
 
 [インストール](#本体にインストールする) · [初期設定](#macからusbで初期設定する) · [使い方](#使い方) · [困ったとき](#困ったとき) · [ビルド](#ソースからビルドする)
 
@@ -71,39 +73,73 @@ python3 mosaico.py iris system-update --bundle "/path/to/Muse-Gadget-Mosaico-v2.
 
 ## MacからUSBで初期設定する
 
-**設定するときはAIボタンを押さず、キャラクター画面で通常起動してください。**
+**アプリを入れたら、最初にここを設定してください。** スマホのMuseアプリ側の登録・認証も必要です。
 
-![USB接続・Mac用ツールの起動・設定保存の操作説明図](docs/images/usb-setup.png)
+**[Mac用USBセットアップツールをダウンロード（v1.0.2 ZIP）](https://github.com/2ndarystorage/muse-gadget-mosaico/raw/refs/heads/main/downloads/Mosaico-USB-Setup-Mac-v1.0.2.zip)** · **[詳しい初回設定ガイド](mac-usb-setup/Getting-Started.md)**
 
-1. **[Mac用USBセットアップツール（ZIP）](https://github.com/2ndarystorage/muse-gadget-mosaico/raw/refs/heads/main/downloads/Mosaico-USB-Setup-Mac-v1.0.1.zip)**をダウンロードし、展開します。
-2. 本体をUSBでMacにつなぎ、通常起動します。ほかのMosaico開発ツール・Gatewayは終了してください。
-3. 展開したフォルダの **`Mosaico-USB-Setup.command`** をダブルクリックします。Mac内のブラウザに設定画面が開きます。
-4. Wi-Fiを変更する場合は **「Wi-Fiを追加・変更する」** にチェックし、SSIDとWi-Fiパスワードを入力します。
-5. **会話AI・読み上げ**を選び、必要なキーを貼り付けて **「設定をUSBで保存」** を押します。
-6. Muse SDKトークンを変更すると本体が再起動します。通常画面に戻ってから **「本体の状態を読み直す」** を押します。
-7. 音声認識・Museとの会話を使うには、スマホのMuseアプリでもデバイス登録を行います。対応するアプリでは **Settings → Devices → Developer mode** を有効にし、`MuseGadget-XXXXXX` を追加します。
+![通常起動・ツール起動・入力・本体送信・接続確認の5ステップを示す操作説明図](docs/images/setup-steps.png)
 
-`.command`だけを取り出さず、Python・HTML・vendorフォルダを含む**展開フォルダ全体**を保管してください。接続するMosaicoは1台にすると自動検出できます。終了は起動したターミナルで **Control+C** です。
+### 1. キャラクター画面でUSB接続
 
-### どのキーを入力するか
+**AIボタンもBOOTボタンも押さずに通常起動**し、データ対応USB-CケーブルでMacへ接続します。Vibe Modeはアプリ更新用です。Wi-Fi・キーの設定では通常のキャラクター画面を使います。他のGateway・USBミラー・開発ツールは終了し、Mosaicoは1台だけ接続してください。
 
-| 設定項目 | 用途 |
+### 2. ZIPを展開し、設定画面を開く
+
+ZIPを展開し、**`Mosaico-USB-Setup.command`** をダブルクリックします。Macには **Python 3.9以降**が必要です。`.command`だけを移動せず、Python・HTML・vendorを含むフォルダ全体を保管します。開いたターミナルはそのままにしてください。
+
+ブラウザはこのMac内の`127.0.0.1`で開き、番号は起動ごとに変わります。自動で開かなければ、ターミナルに表示されたURLを開きます。**「本体の状態を読み直す」** で認識を確認します。
+
+### 3. Wi-Fi・必要なキーを入力
+
+初めてWi-Fiを入れる場合は **「Wi-Fiを追加・変更する」** にチェックし、**「近くのWi-Fiを検索」** または直接入力でSSIDを設定し、Wi-Fiパスワードを入力します。既に接続済みならチェックは不要です。
+
+次に、**会話AI・読み上げ**を選び、使うものだけ入力します。
+
+| 項目 | 何を入れる？ |
 |---|---|
-| Muse SDKトークン | Muse SDKとの接続に使用。スマホのMuseアプリ側の登録・認証も必要です。 |
-| OpenAI APIキー | ChatGPTとの会話、カメラ画像の説明、OpenAI TTS。 |
-| Google Cloud TTS APIキー | 読み上げでGoogleを選んだ場合に使用。 |
-| ChatGPTの会話モデル | 初期値は `gpt-4.1-mini`。APIキーとは別の入力欄です。 |
-| Museデバイストークン・接続先 | お使いの接続先で発行・指定された場合のみ入力します。SDKトークンとは別です。 |
+| **Muse SDKトークン** | [SDK tokensページ](https://gadgets.muse.ai/settings/sdk-tokens)で発行した`mgst_`から始まる48文字。**ChatGPTを選んでも音声認識はMuseを使います** |
+| **OpenAI APIキー** | ChatGPTとの会話・カメラ画像説明・OpenAI TTSを使う場合 |
+| **Google Cloud TTS APIキー** | 読み上げにGoogleを選ぶ場合 |
+| **ChatGPTの会話モデル** | 初期値`gpt-4.1-mini`。**APIキー欄とは別の欄**へ入力 |
+| **Museの詳細設定** | 通常は変更不要。デバイストークン等を接続先から発行・指定された場合のみ入力 |
+
+| 使い方の例 | 会話AI | 読み上げ | 必要なキー |
+|---|---|---|---|
+| Museで会話してGoogleで読む | Muse | Google | Muse SDKトークン＋Google TTSキー |
+| ChatGPTで会話してOpenAIで読む | ChatGPT | OpenAI | Muse SDKトークン＋OpenAIキー |
+| 音声入力して字幕で見る | Muse | 字幕のみ | Muse SDKトークン |
+
+声を出す場合は **「スピーカーを有効にする」** をオンにし、音量を0より大きくします。
+
+### 4. 「設定を本体へ送る」を押す
+
+**「入力した設定をMacに記憶する（キーチェーン）」** をオンにすると、次回の入力を省けます。画面下の **「設定を本体へ送る」** を押し、送信結果を確認してください。旧版では同じ操作が「設定をUSBで保存」と表示される場合があります。
+
+**「Macだけに記憶する」はMacへの保存のみで、本体へは送りません。** SDKトークンを変更すると本体が再起動します。キャラクター画面へ戻ったら **「本体の状態を読み直す」** を押します。
+
+### 5. Museアプリで登録・接続確認
+
+スマホのMuseアプリでデバイス登録・認証を行います。対応するアプリでは **Settings → Devices → Developer mode** を有効にし、`MuseGadget-XXXXXX`を追加します。SDKトークンを保存するだけでは、スマホ側の登録・認証は完了しません。
+
+Macのツールで **「Museの接続を確認」** を押します。
+
+![設定完了時に確認するWi-Fi・Muse・APIキーの状態を示す説明図](docs/images/setup-check.png)
+
+- **Wi-Fi：接続済み**
+- **Muse SDK：設定済み、Museアプリ：紐づけ済み、Muse接続：接続済み**
+- **使用するOpenAI／Google TTS：設定済み**
+
+「Museとの接続に成功しました」と出たら、本体のAIボタンを押して短く話し、離して字幕・音声の返答を確認します。**キーの「設定済み」は保存済みの意味です。OpenAIやGoogleのキーの有効性・利用設定・読み上げ成功までは確認していません。**
+
+デバイストークンが未設定でも、Museアプリが紐づけ済みでMuseに接続できていれば、通常は詳細設定への追加入力は不要です。
 
 ### 次回から入力を省く
 
-- **「Macに記憶する」**をオンにすると、Wi-Fi・APIキーなどをmacOSログインキーチェーンへ保存します。
-- **「記憶した設定を本体へ送る」**で再入力せずに送信できます。
-- 空欄のキーは本体の設定を変更しません。**「記憶したキーを使う」**がオンの場合は、Macに保存したキーを送ります。
-- Wi-Fiパスワードを再利用するのは、保存したSSIDと同じ場合だけです。
-- 保存したキーの値は画面に表示しません。本体だけに保存されているキーをMacへ取り出すこともありません。
+通常起動してUSB接続し、**「記憶した設定を本体へ送る」** を押せば再送信できます。一部を変更するなら **「記憶した入力内容を呼び出す」** を使います。キーそのものは画面へ表示しません。
 
-詳しくは **[ZIP同梱の「はじめに」](mac-usb-setup/Getting-Started.md)** を参照してください。
+**「空欄のキーにはMacに記憶したキーを使う」** がオンなら保存値を再利用し、オフなら空欄のキーは本体の既存値を変更しません。Wi-Fiパスワードの再利用は保存済みと同じSSIDの場合だけです。終了は起動したターミナルで **Control+C**。設定は本体に残ります。
+
+[接続できないとき・詳しい手順・Macに記憶する仕組み](mac-usb-setup/Getting-Started.md)
 
 ## 使い方
 
@@ -155,7 +191,7 @@ python3 mosaico.py iris system-update --bundle "/path/to/Muse-Gadget-Mosaico-v2.
 ## 現在の対応範囲
 
 - 本体ファームウェア：**v2.2.2**。カメラのハードウェアリセットと設定再適用を修正し、実機で撮影・保存・一覧閲覧後の再撮影を確認しています。
-- Mac用ツール：**v1.0.1**。USB通信・自動検出・GUI・キーチェーン保存に対応。設定画面はこのMac内の `127.0.0.1` で動作します。
+- Mac用ツール：**v1.0.2**。USB通信・自動検出・GUI・キーチェーン保存に対応。設定画面はこのMac内の `127.0.0.1` で動作します。
 - 電車運行情報はQR表示まで。本体による運行状況の取得・読み上げは未対応です。
 - この公開版は動画ファイルの追加・MP4再生、VOICEVOXによる読み上げには未対応です。
 
