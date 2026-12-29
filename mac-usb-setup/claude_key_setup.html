@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>会話AIのAPIキー設定</title>
+<style>
+:root{color-scheme:light dark;font-family:system-ui,sans-serif}
+body{margin:0;padding:3rem 1rem}
+main{max-width:35rem;margin:0 auto}
+label,input{display:block}
+input{box-sizing:border-box;width:100%;margin:.5rem 0 1rem}
+input,button,select{font:inherit;padding:.55rem .75rem}
+</style>
+<main>
+<h1>会話AIのAPIキー設定</h1>
+<p id="status" role="status" aria-live="polite">USB接続を確認しています…</p>
+<form id="setup">
+<label for="provider">会話AI</label>
+<select id="provider"><option value="claude">Claude</option><option value="deepseek">DeepSeek</option><option value="glm">GLM（Z.ai標準API）</option><option value="qwen">Alibaba Cloud / Qwen</option><option value="gemini">Gemini（Google AI Studio）</option></select>
+<fieldset id="qwen" hidden disabled>
+<legend>Alibaba Cloud Model Studio</legend>
+<label for="region">リージョン</label>
+<select id="region">
+<option value="0">日本（東京）</option>
+<option value="1">シンガポール</option>
+<option value="2">米国（バージニア）</option>
+<option value="3">中国（北京）</option>
+<option value="4">中国（香港）</option>
+</select>
+<label for="workspace">ワークスペースID</label>
+<input id="workspace" maxlength="63" pattern="[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?" required>
+<label for="model">QwenモデルID</label>
+<input id="model" value="qwen-plus" maxlength="63" required>
+</fieldset>
+<label for="key">APIキー</label>
+<input type="password" id="key" maxlength="511" autocomplete="new-password" required disabled>
+<button id="save" disabled>本体に保存</button>
+<button type="button" id="refresh">接続を再確認</button>
+</form>
+</main>
+<script>
+const token = '__SESSION_TOKEN__';
+const provider = document.querySelector('#provider');
+const qwen = document.querySelector('#qwen');
+const region = document.querySelector('#region');
+const workspace = document.querySelector('#workspace');
+const model = document.querySelector('#model');
+const field = document.querySelector('#key');
+const save = document.querySelector('#save');
+const refresh = document.querySelector('#refresh');
+const form = document.querySelector('#setup');
+const status = document.querySelector('#status');
+
+async function request(data) {
+  const response = await fetch('/api', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-Setup-Token': token},
+    body: JSON.stringify(data)
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || '本体に接続できませんでした。');
+  return result;
+}
+
+async function check() {
+  provider.disabled = field.disabled = save.disabled = refresh.disabled = true;
+  const isQwen = provider.value === 'qwen';
+  qwen.hidden = !isQwen;
+  qwen.disabled = true;
+  field.required = !isQwen;
+  status.textContent = 'USB接続を確認しています…';
+  try {
+    const result = await request({op: 'status', provider: provider.value});
+    const name = provider.selectedOptions[0].text;
+    if (!result.supported) {
+      status.textContent = 'ESP-Mosaicoに接続しました。入力を有効にするには、' + name + '対応ファームウェアをインストールしてください。';
+      return;
+    }
+    status.textContent = result.configured ? '本体にAPIキーが保存されています。' : 'APIキーを本体に保存できます。';
+    if (isQwen) {
+      region.value = String(result.qwen_region ?? 0);
+      workspace.value = result.qwen_workspace ?? '';
+      model.value = result.qwen_model || 'qwen-plus';
+      field.required = !result.configured;
+      qwen.disabled = false;
+    }
+    field.disabled = save.disabled = false;
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    provider.disabled = refresh.disabled = false;
+  }
+}
+
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (save.disabled) return;
+  provider.disabled = field.disabled = save.disabled = refresh.disabled = true;
+  status.textContent = '本体に保存しています…';
+  try {
+    const data = {op: 'set', provider: provider.value, key: field.value};
+    if (provider.value === 'qwen') {
+      data.qwen_region = Number(region.value);
+      data.qwen_workspace = workspace.value.trim();
+      data.qwen_model = model.value.trim();
+      qwen.disabled = true;
+    }
+    await request(data);
+    field.required = provider.value !== 'qwen';
+    status.textContent = '本体に保存しました。本体の会話AIで該当するサービスを選んでください。';
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    field.value = '';
+    qwen.disabled = qwen.hidden;
+    provider.disabled = field.disabled = save.disabled = refresh.disabled = false;
+  }
+});
+refresh.addEventListener('click', check);
+provider.addEventListener('change', () => { field.value = ''; check(); });
+check();
+</script>
+</html>

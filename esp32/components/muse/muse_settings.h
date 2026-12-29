@@ -59,6 +59,8 @@ esp_err_t muse_settings_init(void);
 void muse_settings_set_listener(muse_setting_cb_t cb);
 
 int muse_settings_volume(void);         /* 0..100 */
+bool muse_settings_startup_animation(void);
+void muse_settings_set_startup_animation(bool on);
 bool muse_settings_speaker_on(void);    /* off: replies are shown, not played */
 int muse_settings_mic_gain(void);       /* dB, 0..MUSE_MIC_GAIN_MAX */
 int muse_settings_brightness(void);     /* 10..100 */
@@ -118,7 +120,7 @@ esp_err_t muse_settings_set_hatch_token(const char *token, bool append);
 bool muse_settings_google_tts_configured(void);
 void muse_settings_google_tts_key(char *out, size_t size);
 bool muse_settings_set_google_tts_key(const char *key);
-enum { MUSE_CHAT_MUSE, MUSE_CHAT_OPENAI };
+enum { MUSE_CHAT_MUSE, MUSE_CHAT_OPENAI, MUSE_CHAT_CLAUDE, MUSE_CHAT_DEEPSEEK, MUSE_CHAT_GLM, MUSE_CHAT_QWEN, MUSE_CHAT_GEMINI, MUSE_CHAT_COUNT };
 enum { MUSE_TTS_GOOGLE, MUSE_TTS_OPENAI, MUSE_TTS_NONE };
 int muse_settings_chat_provider(void);
 void muse_settings_set_chat_provider(int provider);
@@ -129,6 +131,31 @@ void muse_settings_openai_key(char *out, size_t size);
 bool muse_settings_set_openai_key(const char *key);
 void muse_settings_openai_model(char *out, size_t size);
 bool muse_settings_set_openai_model(const char *model);
+bool muse_settings_deepseek_configured(void);
+bool muse_settings_gemini_configured(void);
+void muse_settings_gemini_key(char *out, size_t size);
+bool muse_settings_set_gemini_key(const char *key);
+bool muse_settings_glm_configured(void);
+void muse_settings_glm_key(char *out, size_t size);
+bool muse_settings_set_glm_key(const char *key);
+bool muse_settings_qwen_configured(void);
+bool muse_settings_qwen_ready(void);
+void muse_settings_qwen_key(char *out, size_t size);
+bool muse_settings_set_qwen_key(const char *key);
+int muse_settings_qwen_region(void);
+void muse_settings_set_qwen_region(int region);
+enum { MUSE_QWEN_REGION_COUNT = 5 };
+void muse_settings_qwen_workspace(char *out, size_t size);
+bool muse_settings_set_qwen_workspace(const char *workspace);
+void muse_settings_qwen_model(char *out, size_t size);
+bool muse_settings_set_qwen_model(const char *model);
+void muse_settings_deepseek_key(char *out, size_t size);
+bool muse_settings_set_deepseek_key(const char *key);
+bool muse_settings_claude_configured(void);
+void muse_settings_claude_key(char *out, size_t size);
+bool muse_settings_set_claude_key(const char *key);
+void muse_settings_claude_model(char *out, size_t size);
+bool muse_settings_set_claude_model(const char *model);
 enum { MUSE_VISUAL_BACKGROUND_COUNT = 9, MUSE_VISUAL_GLASSES_COUNT = 7, MUSE_VISUAL_SCENE_COUNT = 5 };
 int muse_settings_news_count(void);
 void muse_settings_set_news_count(int count);

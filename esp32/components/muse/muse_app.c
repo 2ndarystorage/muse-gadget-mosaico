@@ -86,7 +86,12 @@ void muse_app_run(const muse_board_t *board)
 #if CONFIG_MUSE_LATIN_FONT
     muse_text_keep_latin();   /* before the first caption, so it keeps its accents */
 #endif
-    muse_state_set_caption("WAKING UP...");
+    bool startup_animation = muse_settings_startup_animation();
+    if (startup_animation) {
+        muse_state_set_caption("WAKING UP...");
+    } else {
+        muse_state_set_mode(MUSE_MODE_IDLE);
+    }
     /* Before the UI: the touch boards' settings show Phone camera only when
      * a transport is there as they're built. Its server waits for Wi-Fi. */
 #if CONFIG_MUSE_VIDEO_WIFI
@@ -105,7 +110,7 @@ void muse_app_run(const muse_board_t *board)
     bool has_audio = board->audio_init || board->mic_init;
     esp_err_t voice_rc = has_audio ? muse_voice_start(q) : ESP_OK;
     /* Let the boot animation (flame ignites, eyes open) play out. */
-    vTaskDelay(pdMS_TO_TICKS(1400));
+    if (startup_animation) vTaskDelay(pdMS_TO_TICKS(1400));
     if (!has_audio) {
         ESP_LOGI(TAG, "display-only board: no microphone or speaker");
         muse_state_set_mode(MUSE_MODE_IDLE);

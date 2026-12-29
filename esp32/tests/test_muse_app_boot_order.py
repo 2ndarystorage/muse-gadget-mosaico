@@ -43,6 +43,12 @@ class MuseAppBootOrderTest(unittest.TestCase):
         self.assertLess(run.index("muse_voice_start("),
                         run.index("vTaskDelay(pdMS_TO_TICKS(1400))"))
 
+    def test_disabled_animation_starts_idle_and_skips_pause(self) -> None:
+        run = body(APP.read_text(), "void muse_app_run(")
+        self.assertIn("bool startup_animation = muse_settings_startup_animation();", run)
+        self.assertIn("if (startup_animation) vTaskDelay", run)
+        self.assertIn("muse_state_set_mode(MUSE_MODE_IDLE);", run[:run.index("muse_ui_start()")])
+
     def test_display_only_boards_still_skip_audio(self) -> None:
         run = body(APP.read_text(), "void muse_app_run(")
         self.assertIn("has_audio ? muse_voice_start(q) : ESP_OK", run)

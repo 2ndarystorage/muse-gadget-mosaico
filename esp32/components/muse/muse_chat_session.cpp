@@ -1175,9 +1175,19 @@ static bool turn_start(uint32_t gen, bool text, bool local = false)
 #endif
     s_turn.text = text;
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
-    s_turn.openai_chat = muse_settings_chat_provider() == MUSE_CHAT_OPENAI;
-    if (!local && s_turn.openai_chat && !muse_settings_openai_configured()) {
-        turn_fail("SET OPENAI KEY IN SETTINGS");
+    int provider = muse_settings_chat_provider();
+    s_turn.openai_chat = provider != MUSE_CHAT_MUSE;
+    if (!local && s_turn.openai_chat &&
+        !(provider == MUSE_CHAT_CLAUDE ? muse_settings_claude_configured() :
+          provider == MUSE_CHAT_DEEPSEEK ? muse_settings_deepseek_configured() :
+          provider == MUSE_CHAT_GLM ? muse_settings_glm_configured() :
+          provider == MUSE_CHAT_GEMINI ? muse_settings_gemini_configured() :
+          provider == MUSE_CHAT_QWEN ? muse_settings_qwen_ready() : muse_settings_openai_configured())) {
+        turn_fail(provider == MUSE_CHAT_CLAUDE ? "SET CLAUDE KEY IN SETTINGS" :
+                  provider == MUSE_CHAT_DEEPSEEK ? "SET DEEPSEEK KEY IN SETTINGS" :
+                  provider == MUSE_CHAT_GLM ? "SET GLM KEY IN SETTINGS" :
+                  provider == MUSE_CHAT_GEMINI ? "SET GEMINI KEY IN SETTINGS" :
+                  provider == MUSE_CHAT_QWEN ? "SET UP QWEN VIA USB" : "SET OPENAI KEY IN SETTINGS");
         return false;
     }
 #endif
@@ -1491,7 +1501,7 @@ static void text_begin(const char *text)
         s_turn.phase = P_WAIT_REPLY;
         s_turn.chat_us = s_turn.last_event_us = now_us();
         s_turn.openai_started = true;
-        if (!muse_openai_chat_start(text)) turn_fail("OPENAI REQUEST FAILED");
+        if (!muse_openai_chat_start(text)) turn_fail("CHAT REQUEST FAILED");
         return;
     }
 #endif
@@ -2039,7 +2049,7 @@ static void publish_heard_transcript(void)
     if (s_turn.openai_chat && !s_turn.openai_started) {
         s_turn.openai_started = true;
         s_turn.last_event_us = now_us();
-        if (!muse_openai_chat_start(s_turn.heard_text)) turn_fail("OPENAI REQUEST FAILED");
+        if (!muse_openai_chat_start(s_turn.heard_text)) turn_fail("CHAT REQUEST FAILED");
     }
 #endif
 }
@@ -2097,9 +2107,9 @@ static void on_event(cJSON *line)
         last = v > last ? v : last;
     }
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
-    /* Muse still accepts the audio note for STT. Only OpenAI's reply is shown
+    /* Muse still accepts the audio note for STT. Only the external provider's reply is shown
      * in this mode; its late Muse reply must not become an incoming answer. */
-    if (s_turn.openai_chat || (s_turn.phase == P_IDLE && muse_settings_chat_provider() == MUSE_CHAT_OPENAI)) {
+    if (s_turn.openai_chat || (s_turn.phase == P_IDLE && muse_settings_chat_provider() != MUSE_CHAT_MUSE)) {
         /* Some servers put the transcript only in the transcription reply.
          * Accept only tagged text correlated with this note's acknowledged ID. */
         if (s_turn.phase == P_WAIT_REPLY && !s_turn.heard_set && s_turn.acked &&
@@ -2996,7 +3006,7 @@ static void hatch_task(void *arg)
 #endif
         pending_expire(now_us());   /* connected or not */
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
-        if (muse_settings_chat_provider() == MUSE_CHAT_OPENAI && s_turn.phase == P_IDLE) {
+        if (muse_settings_chat_provider() != MUSE_CHAT_MUSE && s_turn.phase == P_IDLE) {
             pending_clear();
             s_incoming = false;
         }

@@ -308,10 +308,18 @@ elseif(CONFIG_MUSE_ENABLED)
 endif()
 
 if(CONFIG_MUSE_BOARD_ESP_MOSAICO)
-    target_add_binary_data(${COMPONENT_LIB} "${COMPONENT_DIR}/kinako/kinako.indexed" BINARY RENAME_TO kinako_frames ALIGN 4)
-    target_add_binary_data(${COMPONENT_LIB} "${COMPONENT_DIR}/kinako/backgrounds.indexed" BINARY RENAME_TO kinako_backgrounds ALIGN 4)
-endif()
-
-if(CONFIG_MUSE_BOARD_ESP_MOSAICO)
-    target_add_binary_data(${COMPONENT_LIB} "${COMPONENT_DIR}/kinako/scenes/scenes.indexed" BINARY RENAME_TO kinako_scenes ALIGN 4)
+    idf_build_get_property(python PYTHON)
+    set(image_packer "${COMPONENT_DIR}/kinako/pack_images.py")
+    function(embed_indexed_image source symbol record_size)
+        set(input "${COMPONENT_DIR}/kinako/${source}")
+        set(output "${CMAKE_CURRENT_BINARY_DIR}/${symbol}.pack")
+        add_custom_command(OUTPUT "${output}"
+            COMMAND "${python}" "${image_packer}" "${input}" "${output}" "${record_size}"
+            DEPENDS "${input}" "${image_packer}"
+            VERBATIM)
+        target_add_binary_data(${COMPONENT_LIB} "${output}" BINARY RENAME_TO ${symbol} ALIGN 4)
+    endfunction()
+    embed_indexed_image(kinako.indexed kinako_frames 37376)
+    embed_indexed_image(backgrounds.indexed kinako_backgrounds 14912)
+    embed_indexed_image(scenes/scenes.indexed kinako_scenes 102912)
 endif()

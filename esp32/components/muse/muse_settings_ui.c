@@ -1548,7 +1548,11 @@ static void on_google_tts_key(lv_event_t *e)
 
 static lv_obj_t *s_ai_chat_value, *s_ai_tts_value, *s_ai_key_value, *s_ai_model_value;
 static lv_obj_t *s_ai_status, *s_ai_google_key_value;
-static bool s_ai_key_error, s_ai_model_error;
+static lv_obj_t *s_ai_claude_key_value, *s_ai_claude_model_value;
+static bool s_ai_key_error, s_ai_model_error, s_ai_claude_key_error, s_ai_claude_model_error;
+static lv_obj_t *s_ai_deepseek_key_value, *s_ai_glm_key_value, *s_ai_qwen_key_value, *s_ai_gemini_key_value;
+static bool s_ai_deepseek_key_error, s_ai_glm_key_error, s_ai_qwen_key_error, s_ai_gemini_key_error;
+static const char *const CHAT_NAMES[] = { "Muse", "ChatGPT", "Claude", "DeepSeek", "GLM", "Qwen", "Gemini" };
 static const char *const TTS_NAMES[] = { "Google", "OpenAI", "Off" };
 
 static void on_ai_chat(lv_event_t *event)
@@ -1556,7 +1560,7 @@ static void on_ai_chat(lv_event_t *event)
     (void)event;
     muse_hatch_turn_cancel();
     muse_openai_chat_clear();
-    muse_settings_set_chat_provider(1 - muse_settings_chat_provider());
+    muse_settings_set_chat_provider((muse_settings_chat_provider() + 1) % MUSE_CHAT_COUNT);
 }
 static void on_ai_tts(lv_event_t *event)
 {
@@ -1586,6 +1590,73 @@ static void on_ai_model(lv_event_t *event)
     char model[64]; muse_settings_openai_model(model, sizeof(model));
     open_text("OpenAI model", model, false, 63, "Model ID", on_ai_model_done, s_ai);
 }
+static void on_ai_claude_key_done(const char *text)
+{
+    if (!text[0]) return;
+    s_ai_claude_key_error = !muse_settings_set_claude_key(text);
+    if (!s_ai_claude_key_error) { muse_hatch_turn_cancel(); muse_openai_chat_clear(); }
+}
+static void on_ai_claude_key(lv_event_t *event)
+{
+    (void)event;
+    open_text("Claude API key", "", true, 511, "Empty keeps the current key", on_ai_claude_key_done, s_ai);
+}
+static void on_ai_deepseek_key_done(const char *text)
+{
+    if (!text[0]) return;
+    s_ai_deepseek_key_error = !muse_settings_set_deepseek_key(text);
+    if (!s_ai_deepseek_key_error) { muse_hatch_turn_cancel(); muse_openai_chat_clear(); }
+}
+static void on_ai_deepseek_key(lv_event_t *event)
+{
+    (void)event;
+    open_text("DeepSeek API key", "", true, 511, "Empty keeps the current key", on_ai_deepseek_key_done, s_ai);
+}
+static void on_ai_glm_key_done(const char *text)
+{
+    if (!text[0]) return;
+    s_ai_glm_key_error = !muse_settings_set_glm_key(text);
+    if (!s_ai_glm_key_error) { muse_hatch_turn_cancel(); muse_openai_chat_clear(); }
+}
+static void on_ai_glm_key(lv_event_t *event)
+{
+    (void)event;
+    open_text("GLM API key", "", true, 511, "Empty keeps the current key", on_ai_glm_key_done, s_ai);
+}
+static void on_ai_gemini_key_done(const char *text)
+{
+    if (!text[0]) return;
+    s_ai_gemini_key_error = !muse_settings_set_gemini_key(text);
+    if (!s_ai_gemini_key_error) { muse_hatch_turn_cancel(); muse_openai_chat_clear(); }
+}
+static void on_ai_gemini_key(lv_event_t *event)
+{
+    (void)event;
+    open_text("Gemini API key", "", true, 511, "Empty keeps the current key", on_ai_gemini_key_done, s_ai);
+}
+static void on_ai_qwen_key_done(const char *text)
+{
+    if (!text[0]) return;
+    s_ai_qwen_key_error = !muse_settings_set_qwen_key(text);
+    if (!s_ai_qwen_key_error) { muse_hatch_turn_cancel(); muse_openai_chat_clear(); }
+}
+static void on_ai_qwen_key(lv_event_t *event)
+{
+    (void)event;
+    open_text("Qwen API key", "", true, 511, "Empty keeps the current key", on_ai_qwen_key_done, s_ai);
+}
+static void on_ai_claude_model_done(const char *text)
+{
+    if (!text[0]) return;
+    s_ai_claude_model_error = !muse_settings_set_claude_model(text);
+    if (!s_ai_claude_model_error) { muse_hatch_turn_cancel(); muse_openai_chat_clear(); }
+}
+static void on_ai_claude_model(lv_event_t *event)
+{
+    (void)event;
+    char model[64]; muse_settings_claude_model(model, sizeof(model));
+    open_text("Claude model", model, false, 63, "Model ID", on_ai_claude_model_done, s_ai);
+}
 static void on_ai_clear(lv_event_t *event)
 {
     (void)event;
@@ -1593,15 +1664,28 @@ static void on_ai_clear(lv_event_t *event)
 }
 static void tick_ai(void)
 {
-    set_text(s_ai_chat_value, muse_settings_chat_provider() == MUSE_CHAT_OPENAI ? "ChatGPT" : "Muse");
+    set_text(s_ai_chat_value, CHAT_NAMES[muse_settings_chat_provider()]);
     set_text(s_ai_tts_value, TTS_NAMES[muse_settings_tts_provider()]);
     set_text(s_ai_key_value, muse_settings_openai_configured() ? "Set" : "Not set");
     set_text(s_ai_google_key_value, muse_settings_google_tts_configured() ? "Set" : "Not set");
     char model[64], chat[64], tts[64], status[200];
     muse_settings_openai_model(model, sizeof(model)); set_text(s_ai_model_value, model);
+    set_text(s_ai_gemini_key_value, muse_settings_gemini_configured() ? "Set" : "Not set");
+    set_text(s_ai_glm_key_value, muse_settings_glm_configured() ? "Set" : "Not set");
+    set_text(s_ai_qwen_key_value, muse_settings_qwen_configured() ? "Set" : "Not set");
+    set_text(s_ai_deepseek_key_value, muse_settings_deepseek_configured() ? "Set" : "Not set");
+    set_text(s_ai_claude_key_value, muse_settings_claude_configured() ? "Set" : "Not set");
+    muse_settings_claude_model(model, sizeof(model)); set_text(s_ai_claude_model_value, model);
     muse_openai_chat_status(chat, sizeof(chat)); muse_google_tts_status(tts, sizeof(tts));
-    snprintf(status, sizeof(status), "ChatGPT: %s\n読み上げ: %s", T(chat), T(tts));
+    snprintf(status, sizeof(status), "%s: %s\n読み上げ: %s",
+             CHAT_NAMES[muse_settings_chat_provider()], T(chat), T(tts));
     set_text(s_ai_status, s_ai_key_error ? "OpenAI key save failed" : s_ai_model_error ? "Invalid model or save failed" :
+             s_ai_gemini_key_error ? "Gemini key save failed" :
+             s_ai_glm_key_error ? "GLM key save failed" :
+             s_ai_qwen_key_error ? "Qwen key save failed" :
+             s_ai_deepseek_key_error ? "DeepSeek key save failed" :
+             s_ai_claude_key_error ? "Claude key save failed" :
+             s_ai_claude_model_error ? "Invalid Claude model or save failed" :
              s_google_tts_key_error ? "Google key save failed" : status);
 }
 static void on_news_read(lv_event_t *e)
@@ -1621,13 +1705,19 @@ static void build_ai_page(lv_obj_t *tile)
     note(list, "Tap to switch. STT stays on Muse. Changes apply to the next turn.");
     row(list, NULL, "OpenAI API key", &s_ai_key_value, on_ai_key, NULL);
     row(list, NULL, "OpenAI model", &s_ai_model_value, on_ai_model, NULL);
+    row(list, NULL, "Gemini API key", &s_ai_gemini_key_value, on_ai_gemini_key, NULL);
+    row(list, NULL, "GLM API key", &s_ai_glm_key_value, on_ai_glm_key, NULL);
+    row(list, NULL, "Qwen API key", &s_ai_qwen_key_value, on_ai_qwen_key, NULL);
+    row(list, NULL, "DeepSeek API key", &s_ai_deepseek_key_value, on_ai_deepseek_key, NULL);
+    row(list, NULL, "Claude API key", &s_ai_claude_key_value, on_ai_claude_key, NULL);
+    row(list, NULL, "Claude model", &s_ai_claude_model_value, on_ai_claude_model, NULL);
     row(list, NULL, "Google TTS key", &s_ai_google_key_value, on_google_tts_key, NULL);
-    row(list, NULL, "New ChatGPT chat", NULL, on_ai_clear, NULL);
+    row(list, NULL, "Clear conversation", NULL, on_ai_clear, NULL);
     row(list, LV_SYMBOL_IMAGE, "カメラで説明", NULL, on_camera_describe, NULL);
     note(list,"押すと本体カメラで1枚撮影し、OpenAIに送って説明します。「何が見える？」でも開始できます。OpenAIキーが必要です。");
     row(list, LV_SYMBOL_LIST, "ニュースを読む", NULL, on_news_read, NULL);
     note(list,"AIを使わずNHKの最新見出し3件を取得します。音声は選択した読み上げサービスを使用します。");
-    note(list, "ChatGPT uses OpenAI API billing. TTS uses AI-generated voices. Speaker must be on to hear speech.");
+    note(list, "Online chat services use their respective API billing. TTS uses AI-generated voices. Speaker must be on to hear speech.");
     s_ai_status = note(list, "");
     tick_ai();
 }
@@ -1654,6 +1744,12 @@ static void build_sound_page(lv_obj_t *tile)
         s_vol_sl = slider(list, "Volume", 0, 100, muse_settings_volume(), &s_vol_val, on_volume);
     }
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
+    row(list, NULL, "Gemini API key", &s_ai_gemini_key_value, on_ai_gemini_key, NULL);
+    row(list, NULL, "GLM API key", &s_ai_glm_key_value, on_ai_glm_key, NULL);
+    row(list, NULL, "Qwen API key", &s_ai_qwen_key_value, on_ai_qwen_key, NULL);
+    row(list, NULL, "DeepSeek API key", &s_ai_deepseek_key_value, on_ai_deepseek_key, NULL);
+    row(list, NULL, "Claude API key", &s_ai_claude_key_value, on_ai_claude_key, NULL);
+    row(list, NULL, "Claude model", &s_ai_claude_model_value, on_ai_claude_model, NULL);
     row(list, NULL, "Google TTS key", &s_google_tts_key_label, on_google_tts_key, NULL);
     s_google_tts_state = note(list, "");
 #endif
@@ -1921,10 +2017,21 @@ static void on_restart(lv_event_t *e)
     muse_input_request_restart();
 }
 
+#if CONFIG_MUSE_BOARD_ESP_MOSAICO
+static void on_startup_animation(lv_event_t *event)
+{
+    muse_settings_set_startup_animation(
+        lv_obj_has_state(lv_event_get_target(event), LV_STATE_CHECKED));
+}
+#endif
+
 static void build_power_page(lv_obj_t *tile)
 {
     lv_obj_t *list;
     s_power = page(tile, "POWER", true, &list);
+#if CONFIG_MUSE_BOARD_ESP_MOSAICO
+    switch_row(list, "起動アニメーション", muse_settings_startup_animation(), on_startup_animation);
+#endif
     note(list, "Power Muse off completely?");
     button(list, LV_SYMBOL_POWER "  Power off", COLOR_DANGER, on_power_off, NULL);
     button(list, LV_SYMBOL_REFRESH "  Restart", COLOR_TEXT, on_restart, NULL);

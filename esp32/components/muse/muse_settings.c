@@ -42,6 +42,7 @@ static const char *TAG = "muse_settings";
 static struct {
     uint8_t volume;
     bool speaker_on;
+    uint8_t startup_animation;
     uint8_t mic_gain;
     uint8_t brightness;
     uint16_t sleep_s;
@@ -56,6 +57,7 @@ static struct {
 } s = {
     .volume = CONFIG_MUSE_DEFAULT_VOLUME,
     .speaker_on = true,
+    .startup_animation = 1,
     .mic_gain = 30,
     .brightness = 100,
     .sleep_s = 120,
@@ -73,7 +75,10 @@ static bool s_apps_on;
 static nvs_handle_t s_nvs;
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
 static char s_google_tts_key[256];
-static char s_openai_key[512];
+static char s_openai_key[512], s_claude_key[512], s_deepseek_key[512], s_glm_key[512], s_qwen_key[512], s_gemini_key[512];
+static char s_qwen_workspace[64], s_qwen_model[64] = "qwen-plus";
+static uint8_t s_qwen_region;
+static char s_claude_model[64] = "claude-haiku-4-5";
 static char s_openai_model[64] = "gpt-4.1-mini";
 static uint8_t s_chat_provider, s_tts_provider;
 static uint8_t s_news_count=3,s_news_region;
@@ -154,6 +159,7 @@ esp_err_t muse_settings_init(void)
 
     uint8_t b;
     load_u8("volume", &s.volume);
+    load_u8("startup_anim", &s.startup_animation);
     if (nvs_get_u8(s_nvs, "speaker", &b) == ESP_OK) {
         s.speaker_on = b;
     }
@@ -168,11 +174,21 @@ esp_err_t muse_settings_init(void)
     load_text_size();
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
     load_str("google_tts_key", s_google_tts_key, sizeof(s_google_tts_key));
+    load_str("gemini_key", s_gemini_key, sizeof(s_gemini_key));
+    load_str("glm_key", s_glm_key, sizeof(s_glm_key));
+    load_str("qwen_key", s_qwen_key, sizeof(s_qwen_key));
+    load_str("qwen_workspace", s_qwen_workspace, sizeof(s_qwen_workspace));
+    load_str("qwen_model", s_qwen_model, sizeof(s_qwen_model));
+    load_u8("qwen_region", &s_qwen_region);
+    if (s_qwen_region >= MUSE_QWEN_REGION_COUNT) s_qwen_region = 0;
+    load_str("deepseek_key", s_deepseek_key, sizeof(s_deepseek_key));
+    load_str("claude_key", s_claude_key, sizeof(s_claude_key));
+    load_str("claude_model", s_claude_model, sizeof(s_claude_model));
     load_str("openai_key", s_openai_key, sizeof(s_openai_key));
     load_str("openai_model", s_openai_model, sizeof(s_openai_model));
     load_u8("chat_provider", &s_chat_provider);
     load_u8("tts_provider", &s_tts_provider);
-    if (s_chat_provider > MUSE_CHAT_OPENAI) s_chat_provider = MUSE_CHAT_MUSE;
+    if (s_chat_provider >= MUSE_CHAT_COUNT) s_chat_provider = MUSE_CHAT_MUSE;
     if (s_tts_provider > MUSE_TTS_NONE) s_tts_provider = MUSE_TTS_GOOGLE;
     load_u8("news_count", &s_news_count);
     if(s_news_count<1 || s_news_count>3)s_news_count=3;
@@ -218,6 +234,14 @@ void muse_settings_set_listener(muse_setting_cb_t cb)
 }
 
 int muse_settings_volume(void) { return s.volume; }
+bool muse_settings_startup_animation(void)
+{
+    bool on; LOCKED(on = s.startup_animation != 0); return on;
+}
+void muse_settings_set_startup_animation(bool on)
+{
+    LOCKED(s.startup_animation = on; save_u8("startup_anim", on));
+}
 bool muse_settings_speaker_on(void) { return s.speaker_on; }
 int muse_settings_mic_gain(void) { return s.mic_gain; }
 int muse_settings_brightness(void) { return s.brightness; }
@@ -460,7 +484,7 @@ int muse_settings_chat_provider(void)
 }
 void muse_settings_set_chat_provider(int provider)
 {
-    if (provider < MUSE_CHAT_MUSE || provider > MUSE_CHAT_OPENAI) return;
+    if (provider < MUSE_CHAT_MUSE || provider >= MUSE_CHAT_COUNT) return;
     LOCKED(s_chat_provider = provider; save_u8("chat_provider", provider));
 }
 int muse_settings_tts_provider(void)
@@ -511,6 +535,196 @@ bool muse_settings_set_openai_key(const char *key)
         memset(s_openai_key, 0, sizeof(s_openai_key));
         memcpy(s_openai_key, key, n);
     }
+    xSemaphoreGive(s_lock);
+    return err == ESP_OK;
+}
+bool muse_settings_claude_configured(void)
+{
+    bool configured; LOCKED(configured = s_claude_key[0] != 0); return configured;
+}
+void muse_settings_claude_key(char *out, size_t size)
+{
+    LOCKED(snprintf(out, size, "%s", s_claude_key));
+}
+void muse_settings_claude_model(char *out, size_t size)
+{
+    LOCKED(snprintf(out, size, "%s", s_claude_model));
+}
+bool muse_settings_set_claude_model(const char *model)
+{
+    if (!s_lock || !model || !model[0] || strlen(model) >= sizeof(s_claude_model)) return false;
+    for (const char *p = model; *p; p++)
+        if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') ||
+              (*p >= '0' && *p <= '9') || *p == '-' || *p == '.' || *p == '_')) return false;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    esp_err_t err = nvs_set_str(s_nvs, "claude_model", model);
+    if (err == ESP_OK) err = nvs_commit(s_nvs);
+    if (err == ESP_OK) snprintf(s_claude_model, sizeof(s_claude_model), "%s", model);
+    xSemaphoreGive(s_lock);
+    return err == ESP_OK;
+}
+bool muse_settings_set_claude_key(const char *key)
+{
+    if (!s_lock || !key) return false;
+    size_t n = strlen(key);
+    if (!n || n >= sizeof(s_claude_key)) return false;
+    for (size_t i = 0; i < n; i++)
+        if ((unsigned char)key[i] < 0x21 || (unsigned char)key[i] > 0x7e) return false;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    esp_err_t err = nvs_set_str(s_nvs, "claude_key", key);
+    if (err == ESP_OK) err = nvs_commit(s_nvs);
+    if (err == ESP_OK) {
+        memset(s_claude_key, 0, sizeof(s_claude_key));
+        memcpy(s_claude_key, key, n);
+    }
+    xSemaphoreGive(s_lock);
+    return err == ESP_OK;
+}
+bool muse_settings_deepseek_configured(void)
+{
+    bool configured; LOCKED(configured = s_deepseek_key[0] != 0); return configured;
+}
+void muse_settings_deepseek_key(char *out, size_t size)
+{
+    LOCKED(snprintf(out, size, "%s", s_deepseek_key));
+}
+bool muse_settings_set_deepseek_key(const char *key)
+{
+    if (!s_lock || !key) return false;
+    size_t n = strlen(key);
+    if (!n || n >= sizeof(s_deepseek_key)) return false;
+    for (size_t i = 0; i < n; i++)
+        if ((unsigned char)key[i] < 0x21 || (unsigned char)key[i] > 0x7e) return false;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    esp_err_t err = nvs_set_str(s_nvs, "deepseek_key", key);
+    if (err == ESP_OK) err = nvs_commit(s_nvs);
+    if (err == ESP_OK) {
+        memset(s_deepseek_key, 0, sizeof(s_deepseek_key));
+        memcpy(s_deepseek_key, key, n);
+    }
+    xSemaphoreGive(s_lock);
+    return err == ESP_OK;
+}
+bool muse_settings_glm_configured(void)
+{
+    bool configured; LOCKED(configured = s_glm_key[0] != 0); return configured;
+}
+void muse_settings_glm_key(char *out, size_t size)
+{
+    LOCKED(snprintf(out, size, "%s", s_glm_key));
+}
+bool muse_settings_set_glm_key(const char *key)
+{
+    if (!s_lock || !key) return false;
+    size_t n = strlen(key);
+    if (!n || n >= sizeof(s_glm_key)) return false;
+    for (size_t i = 0; i < n; i++)
+        if ((unsigned char)key[i] < 0x21 || (unsigned char)key[i] > 0x7e) return false;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    esp_err_t err = nvs_set_str(s_nvs, "glm_key", key);
+    if (err == ESP_OK) err = nvs_commit(s_nvs);
+    if (err == ESP_OK) {
+        memset(s_glm_key, 0, sizeof(s_glm_key));
+        memcpy(s_glm_key, key, n);
+    }
+    xSemaphoreGive(s_lock);
+    return err == ESP_OK;
+}
+bool muse_settings_gemini_configured(void)
+{
+    bool configured; LOCKED(configured = s_gemini_key[0] != 0); return configured;
+}
+void muse_settings_gemini_key(char *out, size_t size)
+{
+    LOCKED(snprintf(out, size, "%s", s_gemini_key));
+}
+bool muse_settings_set_gemini_key(const char *key)
+{
+    if (!s_lock || !key) return false;
+    size_t n = strlen(key);
+    if (!n || n >= sizeof(s_gemini_key)) return false;
+    for (size_t i = 0; i < n; i++)
+        if ((unsigned char)key[i] < 0x21 || (unsigned char)key[i] > 0x7e) return false;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    esp_err_t err = nvs_set_str(s_nvs, "gemini_key", key);
+    if (err == ESP_OK) err = nvs_commit(s_nvs);
+    if (err == ESP_OK) {
+        memset(s_gemini_key, 0, sizeof(s_gemini_key));
+        memcpy(s_gemini_key, key, n);
+    }
+    xSemaphoreGive(s_lock);
+    return err == ESP_OK;
+}
+bool muse_settings_qwen_configured(void)
+{
+    bool configured; LOCKED(configured = s_qwen_key[0] != 0); return configured;
+}
+void muse_settings_qwen_key(char *out, size_t size)
+{
+    LOCKED(snprintf(out, size, "%s", s_qwen_key));
+}
+bool muse_settings_set_qwen_key(const char *key)
+{
+    if (!s_lock || !key) return false;
+    size_t n = strlen(key);
+    if (!n || n >= sizeof(s_qwen_key)) return false;
+    for (size_t i = 0; i < n; i++)
+        if ((unsigned char)key[i] < 0x21 || (unsigned char)key[i] > 0x7e) return false;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    esp_err_t err = nvs_set_str(s_nvs, "qwen_key", key);
+    if (err == ESP_OK) err = nvs_commit(s_nvs);
+    if (err == ESP_OK) {
+        memset(s_qwen_key, 0, sizeof(s_qwen_key));
+        memcpy(s_qwen_key, key, n);
+    }
+    xSemaphoreGive(s_lock);
+    return err == ESP_OK;
+}
+void muse_settings_qwen_model(char *out, size_t size)
+{
+    LOCKED(snprintf(out, size, "%s", s_qwen_model));
+}
+bool muse_settings_set_qwen_model(const char *model)
+{
+    if (!s_lock || !model || !model[0] || strlen(model) >= sizeof(s_qwen_model)) return false;
+    for (const char *p = model; *p; p++)
+        if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') ||
+              (*p >= '0' && *p <= '9') || *p == '-' || *p == '.' || *p == '_')) return false;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    esp_err_t err = nvs_set_str(s_nvs, "qwen_model", model);
+    if (err == ESP_OK) err = nvs_commit(s_nvs);
+    if (err == ESP_OK) snprintf(s_qwen_model, sizeof(s_qwen_model), "%s", model);
+    xSemaphoreGive(s_lock);
+    return err == ESP_OK;
+}
+bool muse_settings_qwen_ready(void)
+{
+    bool ready; LOCKED(ready = s_qwen_key[0] && s_qwen_workspace[0]); return ready;
+}
+int muse_settings_qwen_region(void)
+{
+    int region; LOCKED(region = s_qwen_region); return region;
+}
+void muse_settings_set_qwen_region(int region)
+{
+    if (region < 0 || region >= MUSE_QWEN_REGION_COUNT) return;
+    LOCKED(s_qwen_region = region; save_u8("qwen_region", region));
+}
+void muse_settings_qwen_workspace(char *out, size_t size)
+{
+    LOCKED(snprintf(out, size, "%s", s_qwen_workspace));
+}
+bool muse_settings_set_qwen_workspace(const char *workspace)
+{
+    if (!s_lock || !workspace) return false;
+    size_t n = strlen(workspace);
+    if (!n || n >= sizeof(s_qwen_workspace) || workspace[0] == '-' || workspace[n - 1] == '-') return false;
+    for (const char *p = workspace; *p; p++)
+        if (!((*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9') || *p == '-')) return false;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    esp_err_t err = nvs_set_str(s_nvs, "qwen_workspace", workspace);
+    if (err == ESP_OK) err = nvs_commit(s_nvs);
+    if (err == ESP_OK) snprintf(s_qwen_workspace, sizeof(s_qwen_workspace), "%s", workspace);
     xSemaphoreGive(s_lock);
     return err == ESP_OK;
 }

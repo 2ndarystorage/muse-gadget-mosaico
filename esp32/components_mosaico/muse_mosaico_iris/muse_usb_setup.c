@@ -35,7 +35,7 @@ static bool clean_text(const cJSON *j,size_t max,bool empty)
 }
 static bool known(const char *key)
 {
-    static const char *names[]={"op","visual_scene","ssid","password","chat_provider","tts_provider","model","speaker","volume","brightness","sleep","wake_word","openai_key","google_key","device_token","muse_server","vm_id"};
+    static const char *names[]={"op","visual_scene","ssid","password","chat_provider","tts_provider","model","speaker","volume","brightness","sleep","wake_word","openai_key","claude_key","deepseek_key","glm_key","gemini_key","qwen_key","qwen_region","qwen_workspace","qwen_model","google_key","device_token","muse_server","vm_id"};
     for(unsigned i=0;i<sizeof(names)/sizeof(names[0]);i++)if(!strcmp(key,names[i]))return true;
     return false;
 }
@@ -73,6 +73,17 @@ static cJSON *status(void)
     cJSON_AddBoolToObject(out,"sdk_changed",muse_link_sdk_token_changed());
     cJSON_AddBoolToObject(out,"muse_configured",muse_link_sdk_token()!=NULL);
     cJSON_AddBoolToObject(out,"device_configured",muse_settings_hatch_token_len()>0);
+    char workspace[64], qwen_model[64];
+    muse_settings_qwen_workspace(workspace, sizeof(workspace));
+    muse_settings_qwen_model(qwen_model, sizeof(qwen_model));
+    cJSON_AddBoolToObject(out,"gemini_configured",muse_settings_gemini_configured());
+    cJSON_AddBoolToObject(out,"glm_configured",muse_settings_glm_configured());
+    cJSON_AddBoolToObject(out,"qwen_configured",muse_settings_qwen_configured());
+    cJSON_AddNumberToObject(out,"qwen_region",muse_settings_qwen_region());
+    cJSON_AddStringToObject(out,"qwen_workspace",workspace);
+    cJSON_AddStringToObject(out,"qwen_model",qwen_model);
+    cJSON_AddBoolToObject(out,"deepseek_configured",muse_settings_deepseek_configured());
+    cJSON_AddBoolToObject(out,"claude_configured",muse_settings_claude_configured());
     cJSON_AddBoolToObject(out,"openai_configured",muse_settings_openai_configured());
     cJSON_AddBoolToObject(out,"google_configured",muse_settings_google_tts_configured());
     cJSON_AddNumberToObject(out,"chat_provider",muse_settings_chat_provider());
@@ -113,11 +124,18 @@ static bool validate(cJSON *root)
         else if(!strcmp(name,"volume") || !strcmp(name,"brightness")) {if(!number(j,!strcmp(name,"brightness")?10:0,100))return false;}
         else if(!strcmp(name,"sleep")) {if(!number(j,0,86400))return false;}
         else if(!strcmp(name,"speaker") || !strcmp(name,"wake_word")) {if(!cJSON_IsBool(j))return false;}
-        else if(!strcmp(name,"model")) {
+        else if(!strcmp(name,"model") || !strcmp(name,"qwen_model")) {
             if(!plain(j,63,false))return false;
             for(const char *p=j->valuestring;*p;p++)if(!isalnum((unsigned char)*p) && !strchr("._-",*p))return false;
         }
-        else if(!strcmp(name,"openai_key")) {if(!plain(j,511,false))return false;}
+        else if(!strcmp(name,"openai_key") || !strcmp(name,"claude_key") || !strcmp(name,"deepseek_key") || !strcmp(name,"glm_key") || !strcmp(name,"gemini_key") || !strcmp(name,"qwen_key")) {if(!plain(j,511,false))return false;}
+        else if(!strcmp(name,"qwen_region")) {if(!number(j,0,MUSE_QWEN_REGION_COUNT-1))return false;}
+        else if(!strcmp(name,"qwen_workspace")) {
+            if(!plain(j,63,false))return false;
+            const char *id=j->valuestring;
+            if(id[0]=='-' || id[strlen(id)-1]=='-')return false;
+            for(const char *p=id;*p;p++)if(!(*p>='a' && *p<='z') && !(*p>='0' && *p<='9') && *p!='-')return false;
+        }
         else if(!strcmp(name,"google_key")) {if(!plain(j,255,false))return false;}
         else if(!strcmp(name,"device_token")) {
             if(!plain(j,MUSE_TOKEN_MAX,false) || !strncmp(j->valuestring,"mgst_",5))return false;
@@ -135,6 +153,14 @@ static bool apply(cJSON *root)
 {
     cJSON *j;bool ok=true;
 #define FIELD(name) ((j=cJSON_GetObjectItemCaseSensitive(root,name))!=NULL)
+    if(FIELD("gemini_key"))ok=muse_settings_set_gemini_key(j->valuestring)&&ok;
+    if(FIELD("glm_key"))ok=muse_settings_set_glm_key(j->valuestring)&&ok;
+    if(FIELD("qwen_workspace"))ok=muse_settings_set_qwen_workspace(j->valuestring)&&ok;
+    if(FIELD("qwen_model"))ok=muse_settings_set_qwen_model(j->valuestring)&&ok;
+    if(ok && FIELD("qwen_key"))ok=muse_settings_set_qwen_key(j->valuestring);
+    if(ok && FIELD("qwen_region"))muse_settings_set_qwen_region(j->valueint);
+    if(FIELD("deepseek_key"))ok=muse_settings_set_deepseek_key(j->valuestring)&&ok;
+    if(FIELD("claude_key"))ok=muse_settings_set_claude_key(j->valuestring)&&ok;
     if(FIELD("openai_key"))ok=muse_settings_set_openai_key(j->valuestring)&&ok;
     if(FIELD("google_key"))ok=muse_settings_set_google_tts_key(j->valuestring)&&ok;
     if(FIELD("device_token"))ok=(muse_settings_set_hatch_token(j->valuestring,false)==ESP_OK)&&ok;

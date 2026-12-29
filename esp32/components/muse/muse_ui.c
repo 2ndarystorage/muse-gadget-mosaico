@@ -1754,7 +1754,10 @@ static void build_screen(void)
     lv_obj_align(status, LV_ALIGN_TOP_MID, 0, muse_board->rim_controls ? 40 : s_small ? 1 : 20 + s_dy);
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
     lv_obj_align(status, LV_ALIGN_BOTTOM_RIGHT, -12, -8);
-    lv_obj_set_size(status, 216, 36);
+    /* Leave a 12 px gap after the folder on the 480 px screen. */
+    lv_obj_set_size(status, 160, 36);
+    lv_obj_set_flex_align(status, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(status, 6, 0);
     mosaico_plate(status);
     lv_obj_set_style_pad_hor(status, 6, 0);
     lv_obj_set_style_pad_ver(status, 3, 0);
@@ -1774,6 +1777,7 @@ static void build_screen(void)
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
     lv_obj_set_style_text_font(s_power_lbl, &lv_font_montserrat_20, 0);
     lv_obj_set_width(s_power_lbl, 72);
+    lv_obj_set_style_text_align(s_power_lbl, LV_TEXT_ALIGN_RIGHT, 0);
     lv_label_set_long_mode(s_power_lbl, LV_LABEL_LONG_MODE_CLIP);
 #endif
 

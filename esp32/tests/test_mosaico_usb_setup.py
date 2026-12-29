@@ -29,6 +29,21 @@ bool muse_link_sdk_token_changed(void);
 const char *muse_link_sdk_token(void);
 size_t muse_settings_hatch_token_len(void);
 bool muse_settings_openai_configured(void);
+#define MUSE_QWEN_REGION_COUNT 5
+bool muse_settings_glm_configured(void);
+bool muse_settings_gemini_configured(void);
+bool muse_settings_set_gemini_key(const char*);
+bool muse_settings_qwen_configured(void);
+bool muse_settings_set_glm_key(const char*);
+bool muse_settings_set_qwen_key(const char*);
+void muse_settings_qwen_workspace(char*,size_t);
+void muse_settings_qwen_model(char*,size_t);
+int muse_settings_qwen_region(void);
+bool muse_settings_set_qwen_workspace(const char*);
+bool muse_settings_set_qwen_model(const char*);
+void muse_settings_set_qwen_region(int);
+bool muse_settings_deepseek_configured(void);
+bool muse_settings_claude_configured(void);
 bool muse_settings_google_tts_configured(void);
 int muse_settings_chat_provider(void);
 int muse_settings_tts_provider(void);
@@ -48,6 +63,8 @@ void muse_openai_chat_status(char*,size_t);
 int muse_settings_visual_scene(void);
 void muse_settings_set_visual_scene(int);
 bool muse_settings_set_openai_key(const char*);
+bool muse_settings_set_deepseek_key(const char*);
+bool muse_settings_set_claude_key(const char*);
 bool muse_settings_set_google_tts_key(const char*);
 esp_err_t muse_settings_set_hatch_token(const char*,bool);
 bool muse_settings_set_openai_model(const char*);
@@ -77,6 +94,20 @@ bool muse_link_hatch_linked(void){return true;}
 bool muse_link_sdk_token_changed(void){return false;}
 const char*muse_link_sdk_token(void){return "never-return-this-token";}
 size_t muse_settings_hatch_token_len(void){return 20;}
+bool muse_settings_gemini_configured(void){return true;}
+bool muse_settings_set_gemini_key(const char*s){assert(!strcmp(s,"gemini-test"));changes++;return save_ok;}
+bool muse_settings_glm_configured(void){return true;}
+bool muse_settings_qwen_configured(void){return true;}
+bool muse_settings_set_glm_key(const char*s){(void)s;changes++;return save_ok;}
+bool muse_settings_set_qwen_key(const char*s){(void)s;changes++;return save_ok;}
+void muse_settings_qwen_workspace(char*s,size_t n){snprintf(s,n,"llm-test");}
+void muse_settings_qwen_model(char*s,size_t n){snprintf(s,n,"qwen-plus");}
+int muse_settings_qwen_region(void){return 0;}
+bool muse_settings_set_qwen_workspace(const char*s){(void)s;changes++;return save_ok;}
+bool muse_settings_set_qwen_model(const char*s){(void)s;changes++;return save_ok;}
+void muse_settings_set_qwen_region(int n){(void)n;changes++;}
+bool muse_settings_deepseek_configured(void){return true;}
+bool muse_settings_claude_configured(void){return true;}
 bool muse_settings_openai_configured(void){return true;}
 bool muse_settings_google_tts_configured(void){return true;}
 int muse_settings_chat_provider(void){return 1;}
@@ -95,6 +126,8 @@ bool muse_voice_camera(void){return true;}
 int muse_settings_visual_scene(void){return 0;}
 void muse_settings_set_visual_scene(int n){(void)n;}
 void muse_openai_chat_status(char*s,size_t n){snprintf(s,n,"Ready");}
+bool muse_settings_set_deepseek_key(const char*s){assert(!strcmp(s,"test-deepseek"));changes++;return save_ok;}
+bool muse_settings_set_claude_key(const char*s){assert(!strcmp(s,"test-claude"));changes++;return save_ok;}
 bool muse_settings_set_openai_key(const char*s){assert(!strcmp(s,"test-openai"));changes++;return save_ok;}
 bool muse_settings_set_google_tts_key(const char*s){(void)s;changes++;return true;}
 esp_err_t muse_settings_set_hatch_token(const char*s,bool b){(void)s;assert(!b);changes++;return ESP_OK;}
@@ -121,6 +154,14 @@ int main(void){
  assert(call("{\"op\":\"set\",\"ssid\":\"日本語SSID\",\"password\":\"12345678\",\"model\":\"gpt-4.1-mini\",\"chat_provider\":1,\"tts_provider\":0,\"openai_key\":\"test-openai\"}",out,sizeof(out)-1,&n)==ESP_OK);out[n]=0;
  assert(!strcmp(ssid,"日本語SSID") && !strcmp(pass,"12345678") && changes==6 && strstr((char*)out,"true"));
  assert(!strstr((char*)out,"test-openai") && wipes>5);
+ int before_qwen=changes;
+ assert(call("{\"op\":\"set\",\"qwen_region\":5}",out,sizeof(out),&n)==ESP_ERR_INVALID_ARG);
+ assert(call("{\"op\":\"set\",\"qwen_workspace\":\"test.example\"}",out,sizeof(out),&n)==ESP_ERR_INVALID_ARG);
+ assert(changes==before_qwen);
+ assert(call("{\"op\":\"set\",\"qwen_region\":0,\"qwen_workspace\":\"llm-test\",\"qwen_model\":\"qwen-plus\",\"qwen_key\":\"fake-key\"}",out,sizeof(out)-1,&n)==ESP_OK);
+ out[n]=0;assert(strstr((char*)out,"true") && !strstr((char*)out,"fake-key") && changes==before_qwen+4);
+ assert(call("{\"op\":\"set\",\"gemini_key\":\"gemini-test\"}",out,sizeof(out)-1,&n)==ESP_OK);
+ out[n]=0;assert(strstr((char*)out,"true") && !strstr((char*)out,"gemini-test"));
  save_ok=false;assert(call("{\"op\":\"set\",\"openai_key\":\"test-openai\"}",out,sizeof(out)-1,&n)==ESP_OK);out[n]=0;assert(strstr((char*)out,"false"));
  return 0;
 }

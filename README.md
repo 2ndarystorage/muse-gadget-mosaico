@@ -26,6 +26,26 @@ Mac用ツールには **Python 3.9以降**が必要です。USB通信ライブ�
 
 [インストール](#本体にインストールする) · [初期設定](#macからusbで初期設定する) · [使い方](#使い方) · [困ったとき](#困ったとき) · [ビルド](#ソースからビルドする)
 
+## Claude・DeepSeek・GLM・Qwen・Geminiで音声会話する（ソースからビルドした場合）
+
+Claude対応を含むビルドでは、設定の **AI & VOICE** を開き、**Claude API key** に
+AnthropicのAPIキーを保存して、**Chat AI** を **Claude** に切り替えます。
+**DeepSeek API key** にDeepSeekのキーを保存し、**Chat AI** を **DeepSeek** にすると、
+`deepseek-flash` で会話できます。
+
+Claudeの既定モデルは `claude-haiku-4-5` です。**Claude model** で変更できます。
+
+Muse SDKトークンは音声認識に使います。読み上げは **TTS** で Google、OpenAI、Off
+から選びます。GoogleまたはOpenAIを選んだ場合は対応するTTS用キーも設定してください。
+Claudeを選ぶと、Museで文字起こしした発話と直近の会話がAnthropicに送信されます。
+**Clear conversation** で履歴を消去できます。
+
+GeminiはGoogle AI Studioで発行したAPIキーを使い、`gemini-helium` で会話します。
+GLMにはZ.aiの標準APIキーを使います。Alibaba Cloud Model StudioのQwenでは、
+USBのHTML設定ツールで、キーを発行したリージョン、ワークスペースID、モデルIDを指定します。
+リージョンの初期値は日本（東京）です。Windowsでは `Start-API-Setup.cmd`、
+macOSでは `Start-API-Setup.command` でHTML画面を開きます。
+
 ## できること
 
 | 機能 | 内容 |

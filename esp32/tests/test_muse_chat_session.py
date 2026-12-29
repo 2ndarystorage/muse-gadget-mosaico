@@ -101,11 +101,22 @@ static void turn_fail(const char *text) {
     turn_finish();
 }
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
+#define MUSE_CHAT_MUSE 0
 #define MUSE_CHAT_OPENAI 1
+#define MUSE_CHAT_CLAUDE 2
+#define MUSE_CHAT_DEEPSEEK 3
+#define MUSE_CHAT_GLM 4
+#define MUSE_CHAT_QWEN 5
+#define MUSE_CHAT_GEMINI 6
 static int chat_provider, openai_started_count;
 static bool openai_configured = true, openai_ready, openai_failure;
 static char openai_input[1024];
 static int muse_settings_chat_provider() { return chat_provider; }
+static bool muse_settings_gemini_configured(void) {return true;}
+static bool muse_settings_glm_configured(void) {return true;}
+static bool muse_settings_qwen_ready(void) {return true;}
+static bool muse_settings_deepseek_configured(void) {return true;}
+static bool muse_settings_claude_configured(void) {return true;}
 static bool muse_settings_openai_configured() { return openai_configured; }
 [[maybe_unused]] static bool muse_openai_vision_start() {openai_started_count++;return true;}
 static bool muse_openai_chat_start(const char *text) {
