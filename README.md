@@ -8,6 +8,8 @@
 
 ESP-Mosaicoの480×480タッチ画面に「きなこ」を表示し、声で会話できるアプリです。カメラで撮ったものの説明、ニュース・天気の読み上げ、写真の保存・閲覧にも対応しています。
 
+**複数の会話AIに対応しています。** Muse、OpenAI（ChatGPT）、Claude、DeepSeek、GLM（Z.ai）、Qwen（Alibaba Cloud）、Geminiから、設定済みのモデルを1つ選んで音声会話できます。
+
 ## ダウンロード
 
 **最新版は [v2.3.3](https://github.com/2ndarystorage/muse-gadget-mosaico/releases/tag/v2.3.3) です。**
