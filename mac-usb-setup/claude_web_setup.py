@@ -1,21 +1,104 @@
 """Local browser setup for conversation API keys on an ESP-Mosaico."""
 import argparse
+import json
 import re
 import secrets
 import webbrowser
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from mosaico_usb_setup import Device, Handler
 
 
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def test_claude(key):
+    request = Request(
+        "https://api.anthropic.com/v1/messages",
+        data=json.dumps({
+            "model": "claude-haiku-4-5",
+            "max_tokens": 384,
+            "system": "You are a friendly voice companion. Reply in Japanese unless asked otherwise. "
+                      "Keep replies within 160 Japanese characters. Avoid Markdown. "
+                      "If asked for current news, say you cannot check it here.",
+            "messages": [{"role": "user", "content": "テストです。「こんにちは」とだけ答えてください。"}],
+        }, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json", "x-api-key": key,
+                 "anthropic-version": "2023-06-01"},
+    )
+    try:
+        with build_opener(NoRedirect).open(request, timeout=20) as response:
+            content = json.loads(response.read(32768)).get("content", [])
+        if any(block.get("type") == "text" and block.get("text") for block in content):
+            return {"result": "claudeSuccess"}
+        return {"result": "claudeEmpty"}
+    except HTTPError as error:
+        try:
+            detail = json.loads(error.read(8192)).get("error", {}).get("message", "").lower()
+        except (ValueError, AttributeError):
+            detail = ""
+        finally:
+            error.close()
+        if error.code == 401:
+            return {"result": "claudeAuth"}
+        if error.code == 400 and any(term in detail for term in ("credit balance", "spend limit", "billing")):
+            return {"result": "claudeBilling"}
+        if error.code == 404 or (error.code == 400 and "model" in detail):
+            return {"result": "claudeModel"}
+        return {"result": "claudeHttp", "status": error.code}
+    except (URLError, TimeoutError, ValueError):
+        return {"result": "claudeNetwork"}
+
+
+def test_gemini(key):
+    request = Request(
+        "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
+        headers={"x-goog-api-key": key},
+    )
+    try:
+        with build_opener(NoRedirect).open(request, timeout=15) as response:
+            models = json.loads(response.read(65536)).get("models")
+        return {"result": "geminiSuccess" if isinstance(models, list) else "geminiNetwork"}
+    except HTTPError as error:
+        with error:
+            try:
+                details = json.loads(error.read(8192))["error"]
+                invalid = any(item.get("reason") in ("API_KEY_INVALID", "API_KEY_EXPIRED")
+                              for item in details.get("details", []) if isinstance(item, dict))
+            except (ValueError, KeyError, TypeError, AttributeError):
+                invalid = False
+        if invalid or error.code == 401:
+            return {"result": "geminiInvalid"}
+        return {"result": "geminiHttp", "status": error.code}
+    except (URLError, TimeoutError, ValueError, AttributeError):
+        return {"result": "geminiNetwork"}
+
+
 class ProviderDevice(Device):
+    def command(self, data):
+        diagnostic = {"test_claude": test_claude, "test_gemini": test_gemini}.get(data.get("op"))
+        if diagnostic is None:
+            return super().command(data)
+        key = data.get("key")
+        if set(data) != {"op", "key"} or not isinstance(key, str) or not re.fullmatch(r"[!-~]{1,511}", key):
+            raise RuntimeError("APIキーの形式を確認してください。")
+        return diagnostic(key)
+
     def _command(self, data):
         status = super()._command({"op": "status"})
-        names = {"claude": "Claude", "deepseek": "DeepSeek", "glm": "GLM", "gemini": "Gemini", "qwen": "Alibaba Cloud / Qwen"}
+        names = {
+            "openai": "OpenAI", "claude": "Claude", "deepseek": "DeepSeek",
+            "glm": "GLM", "gemini": "Gemini", "qwen": "Alibaba Cloud / Qwen",
+            "google": "Google Cloud Text-to-Speech", "muse": "Muse",
+        }
         provider = data.get("provider")
         if not isinstance(provider, str) or provider not in names:
-            raise RuntimeError("会話AIを選択してください。")
+            raise RuntimeError("サービスを選択してください。")
         field = provider + "_configured"
         supported = isinstance(status.get(field), bool)
         settings = ("qwen_region", "qwen_workspace", "qwen_model") if provider == "qwen" else ()
@@ -27,7 +110,13 @@ class ProviderDevice(Device):
         if set(data) != {"op", "provider", "key", *settings} or data["op"] != "set":
             raise RuntimeError("設定項目を確認してください。")
         key = data["key"]
-        if not isinstance(key, str) or len(key) > 511 or (
+        if provider == "muse":
+            if not isinstance(key, str) or not re.fullmatch(r"mgst_[A-Za-z0-9_-]{43}", key):
+                raise RuntimeError("Muse SDKトークンの形式を確認してください。")
+            result = super()._command({"op": "set", "sdk_token": key})
+            return {"saved": True, "restart": result.get("restart") is True}
+        max_length = 255 if provider == "google" else 511
+        if not isinstance(key, str) or len(key) > max_length or (
                 not key and provider != "qwen") or any(not 0x21 <= ord(c) <= 0x7E for c in key):
             raise RuntimeError("APIキーの形式を確認してください。")
         if settings:

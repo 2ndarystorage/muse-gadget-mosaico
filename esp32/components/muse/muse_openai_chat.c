@@ -110,11 +110,21 @@ static cJSON *post_response(const chat_job_t *job, cJSON *request, char *error, 
     if (!current_job(job)) goto cleanup;
     int64_t expected = esp_http_client_fetch_headers(client);
     int status = esp_http_client_get_status_code(client);
-    if (status != 200) { snprintf(error, error_size, "%s HTTP %d", provider, status); goto cleanup; }
+    if (status <= 0) {
+        snprintf(error, error_size, "%s response unavailable", provider);
+        goto cleanup;
+    }
+    bool glm_limit = job->provider == MUSE_CHAT_GLM && status == 429;
+    bool claude_bad_request = job->provider == MUSE_CHAT_CLAUDE && status == 400;
+    bool diagnose = glm_limit || claude_bad_request;
+    if (status != 200) {
+        snprintf(error, error_size, "%s HTTP %d", provider, status);
+        if (!diagnose || expected < 0 || expected > 4096) goto cleanup;
+    }
     if (expected < 0 || expected > RESPONSE_LIMIT) {
         snprintf(error, error_size, "Invalid %s response size", provider); goto cleanup;
     }
-    size_t capacity = expected > 0 ? (size_t)expected + 1 : RESPONSE_LIMIT + 1;
+    size_t capacity = expected > 0 ? (size_t)expected + 1 : (diagnose ? 4096 : RESPONSE_LIMIT) + 1;
     response = heap_caps_malloc(capacity, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!response) goto cleanup;
     size_t used = 0;
@@ -125,10 +135,31 @@ static cJSON *post_response(const chat_job_t *job, cJSON *request, char *error, 
     }
     if (!current_job(job)) goto cleanup;
     if (!esp_http_client_is_complete_data_received(client)) {
-        snprintf(error, error_size, "Incomplete %s response", provider); goto cleanup;
+        if (!diagnose) snprintf(error, error_size, "Incomplete %s response", provider);
+        goto cleanup;
     }
     response[used] = 0;
     reply = cJSON_Parse(response);
+    if (diagnose) {
+        cJSON *detail = cJSON_GetObjectItemCaseSensitive(reply, "error");
+        if (glm_limit) {
+            cJSON *value = cJSON_GetObjectItemCaseSensitive(detail, "code");
+            const char *code = cJSON_GetStringValue(value);
+            int number = cJSON_IsNumber(value) ? value->valueint : code ? atoi(code) : 0;
+            if (number == 1113) snprintf(error, error_size, "GLM 1113: API balance too low");
+            else if (number == 1302) snprintf(error, error_size, "GLM 1302: request rate limit");
+            else if (number == 1305) snprintf(error, error_size, "GLM 1305: service busy");
+            else if (number >= 1000 && number <= 9999) snprintf(error, error_size, "GLM HTTP 429 (%d)", number);
+        } else {
+            const char *message = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(detail, "message"));
+            if (message && strstr(message, "credit balance")) {
+                snprintf(error, error_size, "Claude 400: API balance too low");
+            }
+        }
+        cJSON_Delete(reply);
+        reply = NULL;
+        goto cleanup;
+    }
     if(!reply)snprintf(error,error_size,"Invalid %s response", provider);
 cleanup:
     if(client) {esp_http_client_close(client);esp_http_client_cleanup(client);}
@@ -227,9 +258,12 @@ static bool request_compatible_reply(const chat_job_t *job, cJSON *request, cJSO
         if (!cJSON_AddBoolToObject(request, "enable_thinking", false)) return false;
     } else {
         cJSON *thinking = cJSON_AddObjectToObject(request, "thinking");
-        if (!thinking || !cJSON_AddStringToObject(thinking, "type", "disabled")) return false;
+        bool glm = job->provider == MUSE_CHAT_GLM;
+        if (!thinking || !cJSON_AddStringToObject(thinking, "type", glm ? "enabled" : "disabled")) return false;
+        if (glm && (!cJSON_AddBoolToObject(thinking, "clear_thinking", true) ||
+                    !cJSON_AddStringToObject(request, "reasoning_effort", "low"))) return false;
     }
-    if (!cJSON_AddNumberToObject(request, "max_tokens", 384) ||
+    if (!cJSON_AddNumberToObject(request, "max_tokens", job->provider == MUSE_CHAT_GLM ? 2048 : 384) ||
         !cJSON_AddBoolToObject(request, "stream", false)) return false;
     cJSON *reply = post_response(job, request, error, error_size);
     if (!reply) return false;
@@ -436,13 +470,13 @@ static bool start_job(const char *text,bool vision)
         muse_settings_qwen_model(job->model, sizeof(job->model));
     } else if (provider == MUSE_CHAT_GEMINI) {
         muse_settings_gemini_key(job->key, sizeof(job->key));
-        snprintf(job->model, sizeof(job->model), "gemini-helium");
+        snprintf(job->model, sizeof(job->model), "%s", MUSE_GEMINI_CHAT_MODEL);
     } else if (provider == MUSE_CHAT_GLM) {
         muse_settings_glm_key(job->key, sizeof(job->key));
-        snprintf(job->model, sizeof(job->model), "glm-5.4");
+        snprintf(job->model, sizeof(job->model), "%s", MUSE_GLM_CHAT_MODEL);
     } else if (provider == MUSE_CHAT_DEEPSEEK) {
         muse_settings_deepseek_key(job->key, sizeof(job->key));
-        snprintf(job->model, sizeof(job->model), "deepseek-flash");
+        snprintf(job->model, sizeof(job->model), "%s", MUSE_DEEPSEEK_CHAT_MODEL);
     } else if (provider == MUSE_CHAT_CLAUDE) {
         muse_settings_claude_key(job->key, sizeof(job->key));
         muse_settings_claude_model(job->model, sizeof(job->model));

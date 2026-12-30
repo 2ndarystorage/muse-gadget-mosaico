@@ -115,6 +115,10 @@ int main(void) {
  status=401;assert(muse_openai_chat_start("Claude denied"));run_worker();
  assert(muse_openai_chat_reply(text,sizeof(text),&failed) && failed);
  muse_openai_chat_status(state,sizeof(state));assert(!strcmp(state,"Claude HTTP 401"));
+ status=400;response="{\\"error\\":{\\"message\\":\\"Your credit balance is too low\\"}}";
+ assert(muse_openai_chat_start("Claude balance test"));run_worker();
+ muse_openai_chat_status(state,sizeof(state));assert(!strcmp(state,"Claude 400: API balance too low"));
+ assert(muse_openai_chat_reply(text,sizeof(text),&failed) && failed);
  status=200;expect_vision=true;response=valid;
  assert(muse_openai_vision_start());run_worker();
  assert(muse_openai_chat_reply(text,sizeof(text),&failed) && !failed);
@@ -128,9 +132,20 @@ int main(void) {
  assert(muse_openai_chat_start("DeepSeek second"));run_worker();
  assert(strstr(request_body,"DeepSeek first") && muse_openai_chat_reply(text,sizeof(text),&failed) && !failed);
  provider=4;
+ response="{\\"choices\\":[{\\"message\\":{\\"content\\":\\"こんにちは\\",\\"reasoning_content\\":\\"ignore this field\\"}}]}";
  assert(muse_openai_chat_start("GLM test"));run_worker();
  assert(muse_openai_chat_reply(text,sizeof(text),&failed) && !failed && strstr(request_body,"glm-5.4"));
- provider=5;qwen_url="https://llm-test.ap-northeast-1.maas.aliyuncs.com/compatible-mode/v1/chat/completions";
+ assert(!strcmp(text,"こんにちは"));
+ assert(strstr(request_body,"\\"thinking\\":{\\"type\\":\\"enabled\\",\\"clear_thinking\\":true}"));
+ assert(strstr(request_body,"\\"reasoning_effort\\":\\"low\\"") && strstr(request_body,"\\"max_tokens\\":2048"));
+ status=429;
+ const char *glm_success = response;
+ response="{\\"error\\":{\\"code\\":\\"1113\\"}}";
+ assert(muse_openai_chat_start("GLM balance test"));run_worker();
+ muse_openai_chat_status(state,sizeof(state));assert(!strcmp(state,"GLM 1113: API balance too low"));
+ assert(muse_openai_chat_reply(text,sizeof(text),&failed) && failed);
+ status=200;response=glm_success;provider=5;
+ qwen_url="https://llm-test.ap-northeast-1.maas.aliyuncs.com/compatible-mode/v1/chat/completions";
  assert(muse_openai_chat_start("Tokyo test"));run_worker();
  assert(muse_openai_chat_reply(text,sizeof(text),&failed) && !failed);
  assert(strstr(request_body,"qwen-plus") && strstr(request_body,"\\"enable_thinking\\":false") && !strstr(request_body,"GLM test"));
@@ -143,6 +158,10 @@ int main(void) {
  assert(strstr(request_body,"gemini-helium") && strstr(request_body,"\\"reasoning_effort\\":\\"minimal\\""));
  assert(!strstr(request_body,"Virginia test") && !strstr(request_body,"\\"thinking\\""));
  puts("OpenAI partial I/O, history, reset, refusal and cancellation passed");
+ status=-1;
+ assert(muse_openai_chat_start("Gemini transport test"));run_worker();
+ muse_openai_chat_status(state,sizeof(state));assert(!strcmp(state,"Gemini response unavailable"));
+ assert(muse_openai_chat_reply(text,sizeof(text),&failed) && failed);
  return 0;
 }
 '''

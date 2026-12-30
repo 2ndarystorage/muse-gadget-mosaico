@@ -2,7 +2,7 @@
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>会話AIのAPIキー設定</title>
+<title>Muse Gadgetのキーとトークン設定</title>
 <style>
 :root{color-scheme:light dark;font-family:system-ui,sans-serif}
 body{margin:0;padding:3rem 1rem}
@@ -12,44 +12,223 @@ input{box-sizing:border-box;width:100%;margin:.5rem 0 1rem}
 input,button,select{font:inherit;padding:.55rem .75rem}
 </style>
 <main>
-<h1>会話AIのAPIキー設定</h1>
+<label for="language">Language / 语言 / 言語</label>
+<select id="language">
+<option value="en" lang="en">English</option>
+<option value="zh-CN" lang="zh-CN">简体中文</option>
+<option value="ja" lang="ja" selected>日本語</option>
+</select>
+<h1 data-i18n="heading">Muse Gadgetのキーとトークン設定</h1>
 <p id="status" role="status" aria-live="polite">USB接続を確認しています…</p>
 <form id="setup">
-<label for="provider">会話AI</label>
-<select id="provider"><option value="claude">Claude</option><option value="deepseek">DeepSeek</option><option value="glm">GLM（Z.ai標準API）</option><option value="qwen">Alibaba Cloud / Qwen</option><option value="gemini">Gemini（Google AI Studio）</option></select>
+<label for="provider" data-i18n="provider">サービス</label>
+<select id="provider">
+<optgroup label="会話AI・音声認識" data-i18n-label="chatGroup">
+<option value="muse">Muse SDK</option>
+<option value="openai">OpenAI</option>
+<option value="claude" selected>Claude</option>
+<option value="deepseek">DeepSeek</option>
+<option value="glm" data-i18n="glm">GLM（Z.ai標準API）</option>
+<option value="qwen">Alibaba Cloud / Qwen</option>
+<option value="gemini" data-i18n="gemini">Gemini（Google AI Studio）</option>
+</optgroup>
+<optgroup label="読み上げ" data-i18n-label="ttsGroup">
+<option value="google">Google Cloud Text-to-Speech</option>
+</optgroup>
+</select>
 <fieldset id="qwen" hidden disabled>
 <legend>Alibaba Cloud Model Studio</legend>
-<label for="region">リージョン</label>
+<label for="region" data-i18n="region">リージョン</label>
 <select id="region">
-<option value="0">日本（東京）</option>
-<option value="1">シンガポール</option>
-<option value="2">米国（バージニア）</option>
-<option value="3">中国（北京）</option>
-<option value="4">中国（香港）</option>
+<option value="0" data-i18n="tokyo">日本（東京）</option>
+<option value="1" data-i18n="singapore">シンガポール</option>
+<option value="2" data-i18n="virginia">米国（バージニア）</option>
+<option value="3" data-i18n="beijing">中国（北京）</option>
+<option value="4" data-i18n="hongKong">中国（香港）</option>
 </select>
-<label for="workspace">ワークスペースID</label>
+<label for="workspace" data-i18n="workspace">ワークスペースID</label>
 <input id="workspace" maxlength="63" pattern="[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?" required>
-<label for="model">QwenモデルID</label>
+<label for="model" data-i18n="model">QwenモデルID</label>
 <input id="model" value="qwen-plus" maxlength="63" required>
 </fieldset>
-<label for="key">APIキー</label>
+<label id="key_label" for="key">APIキー</label>
 <input type="password" id="key" maxlength="511" autocomplete="new-password" required disabled>
-<button id="save" disabled>本体に保存</button>
-<button type="button" id="refresh">接続を再確認</button>
+<p id="key_note" hidden></p>
+<button id="save" disabled data-i18n="save">本体に保存</button>
+<button type="button" id="test_claude" data-i18n="testClaude" disabled>Claude APIをテスト</button>
+<button type="button" id="refresh" data-i18n="refresh">接続を再確認</button>
 </form>
 </main>
 <script>
 const token = '__SESSION_TOKEN__';
 const provider = document.querySelector('#provider');
+const keyLabel = document.querySelector('#key_label');
+const keyNote = document.querySelector('#key_note');
 const qwen = document.querySelector('#qwen');
 const region = document.querySelector('#region');
 const workspace = document.querySelector('#workspace');
 const model = document.querySelector('#model');
 const field = document.querySelector('#key');
 const save = document.querySelector('#save');
+const testClaude = document.querySelector('#test_claude');
 const refresh = document.querySelector('#refresh');
 const form = document.querySelector('#setup');
 const status = document.querySelector('#status');
+
+const languageSelect = document.querySelector('#language');
+const strings = {
+  en: {
+    heading: 'Muse Gadget key and token setup', provider: 'Service',
+    glm: 'GLM (Z.ai Standard API)', gemini: 'Gemini (Google AI Studio)',
+    chatGroup: 'Chat and speech recognition', ttsGroup: 'Text-to-speech',
+    region: 'Region', tokyo: 'Japan (Tokyo)', singapore: 'Singapore',
+    virginia: 'United States (Virginia)', beijing: 'China (Beijing)', hongKong: 'China (Hong Kong)',
+    workspace: 'Workspace ID', model: 'Qwen model ID', save: 'Save to device', refresh: 'Check connection',
+    apiKey: 'API key', museToken: 'Muse SDK token',
+    museNote: 'Enter the 48-character token that starts with mgst_. Saving restarts the device.',
+    checking: 'Checking the USB connection…', saving: 'Saving to the device…',
+    unsupported: 'ESP-Mosaico is connected. Install firmware that supports this service to enable key entry.',
+    configured: '{credential} is saved on the device.', ready: 'You can save your {credential} to the device.',
+    saved: 'Saved to the device. Select the service under Chat AI on the device.',
+    savedGoogle: 'Saved to the device. Select Google in the device’s text-to-speech settings.',
+    savedMuse: 'Muse SDK token saved. After the device restarts, select Check connection.',
+    disconnected: 'ESP-Mosaico was not detected. Connect it with a USB data cable and boot to the character screen.',
+    busy: 'Another tool is using the device. Close it and check the connection again.',
+    firmware: 'Boot Muse Gadget to the character screen and check the connection again.',
+    connectionError: 'Could not connect via USB. Check the cable and the device’s startup screen.',
+    keyError: 'Check the API key format.', tokenError: 'Check the Muse SDK token format.',
+    workspaceError: 'Check the Model Studio workspace ID.', regionError: 'Select an Alibaba Cloud region.',
+    modelError: 'Check the Qwen model ID.', regionalKey: 'Enter an API key for the selected region and workspace.',
+    saveError: 'Could not verify that the settings were saved. Check the connection and try again.',
+    sessionError: 'Reopen the settings tool and try again.',
+    testClaude: 'Test Claude API', testingClaude: 'Sending a short test to Anthropic…',
+    testGemini: "Test Gemini API key",
+    testingGemini: "Checking with Google…",
+    geminiSuccess: "Google accepted this key for the Gemini API.",
+    geminiInvalid: "Google reported an invalid or expired Gemini API key.",
+    geminiHttp: "Gemini API check returned HTTP {code}.",
+    geminiNetwork: "Could not complete the Gemini API check.",
+    claudeSuccess: 'Claude answered this test. The key and model worked from this PC.',
+    claudeAuth: 'Anthropic rejected the key. Check that it is a valid Claude API key.',
+    claudeBilling: 'Anthropic reported a billing, credit, or spending-limit issue.',
+    claudeModel: 'Anthropic reported a problem with model availability or access.',
+    claudeEmpty: 'The Claude API returned no text.', claudeHttp: 'Anthropic returned HTTP {code}.',
+    claudeNetwork: 'Could not complete the Claude API test from this PC.',
+  },
+  'zh-CN': {
+    heading: 'Muse Gadget 密钥与令牌设置', provider: '服务',
+    glm: 'GLM（Z.ai 标准 API）', gemini: 'Gemini（Google AI Studio）',
+    chatGroup: '对话与语音识别', ttsGroup: '语音合成',
+    region: '地域', tokyo: '日本（东京）', singapore: '新加坡',
+    virginia: '美国（弗吉尼亚）', beijing: '中国（北京）', hongKong: '中国（香港）',
+    workspace: '工作空间 ID', model: 'Qwen 模型 ID', save: '保存到设备', refresh: '检查连接',
+    apiKey: 'API 密钥', museToken: 'Muse SDK 令牌',
+    museNote: '请输入以 mgst_ 开头的 48 字符令牌。保存后设备会重启。',
+    checking: '正在检查 USB 连接…', saving: '正在保存到设备…',
+    unsupported: 'ESP-Mosaico 已连接。请安装支持此服务的固件以启用密钥输入。',
+    configured: '设备中已保存{credential}。', ready: '可以将{credential}保存到设备。',
+    saved: '已保存到设备。请在设备的对话 AI 设置中选择该服务。',
+    savedGoogle: '已保存到设备。请在设备的语音合成设置中选择 Google。',
+    savedMuse: 'Muse SDK 令牌已保存。设备重启后，请点击「检查连接」。',
+    disconnected: '未检测到 ESP-Mosaico。请使用 USB 数据线连接，并启动至角色画面。',
+    busy: '其他工具正在使用设备。请关闭该工具后重新检查连接。',
+    firmware: '请将 Muse Gadget 启动至角色画面，再检查连接。',
+    connectionError: 'USB 连接失败。请检查数据线和设备的启动画面。',
+    keyError: '请检查 API 密钥格式。', tokenError: '请检查 Muse SDK 令牌格式。',
+    workspaceError: '请检查 Model Studio 工作空间 ID。', regionError: '请选择阿里云地域。',
+    modelError: '请检查 Qwen 模型 ID。', regionalKey: '请输入与所选地域和工作空间匹配的 API 密钥。',
+    saveError: '无法确认设置是否已保存。请检查连接后重试。',
+    sessionError: '请重新打开设置工具并重试。',
+    testClaude: '测试 Claude API', testingClaude: '正在向 Anthropic 发送测试消息…',
+    testGemini: "测试 Gemini API 密钥",
+    testingGemini: "正在向 Google 验证…",
+    geminiSuccess: "Google 已接受此 Gemini API 密钥。",
+    geminiInvalid: "Google 报告 Gemini API 密钥无效或已过期。",
+    geminiHttp: "Gemini API 验证返回 HTTP {code}。",
+    geminiNetwork: "无法完成 Gemini API 验证。",
+    claudeSuccess: 'Claude 已回复。这台电脑可使用该密钥和模型。',
+    claudeAuth: 'Anthropic 拒绝了此密钥。请检查 Claude API 密钥是否有效。',
+    claudeBilling: 'Anthropic 报告了计费、余额或支出限额问题。',
+    claudeModel: 'Anthropic 报告了模型可用性或访问权限问题。',
+    claudeEmpty: 'Claude API 未返回文本。', claudeHttp: 'Anthropic 返回了 HTTP {code}。',
+    claudeNetwork: '此电脑无法完成 Claude API 测试。',
+  },
+  ja: {
+    heading: 'Muse Gadgetのキーとトークン設定', provider: 'サービス',
+    glm: 'GLM（Z.ai標準API）', gemini: 'Gemini（Google AI Studio）',
+    chatGroup: '会話AI・音声認識', ttsGroup: '読み上げ',
+    region: 'リージョン', tokyo: '日本（東京）', singapore: 'シンガポール',
+    virginia: '米国（バージニア）', beijing: '中国（北京）', hongKong: '中国（香港）',
+    workspace: 'ワークスペースID', model: 'QwenモデルID', save: '本体に保存', refresh: '接続を再確認',
+    apiKey: 'APIキー', museToken: 'Muse SDKトークン',
+    museNote: 'mgst_で始まる48文字のトークンです。保存すると本体が再起動します。',
+    checking: 'USB接続を確認しています…', saving: '本体に保存しています…',
+    unsupported: 'ESP-Mosaicoに接続しました。このサービスに対応したファームウェアを本体にインストールしてください。',
+    configured: '本体に{credential}が保存されています。', ready: '{credential}を本体に保存できます。',
+    saved: '本体に保存しました。本体の会話AIで該当するサービスを選んでください。',
+    savedGoogle: '本体に保存しました。読み上げの設定でGoogleを選んでください。',
+    savedMuse: 'Muse SDKトークンを本体に保存しました。再起動後、「接続を再確認」を押してください。',
+    disconnected: 'USB接続したMosaicoが見つかりません。データ対応ケーブルで接続し、キャラクター画面で起動してください。',
+    busy: '別のツールがUSBを使用中です。終了してから接続を再確認してください。',
+    firmware: 'Muse Gadgetをキャラクター画面で起動し、接続を再確認してください。',
+    connectionError: 'USBで本体に接続できませんでした。ケーブルと起動状態を確認してください。',
+    keyError: 'APIキーの形式を確認してください。', tokenError: 'Muse SDKトークンの形式を確認してください。',
+    workspaceError: 'Model StudioのワークスペースIDを確認してください。', regionError: 'Alibaba Cloudのリージョンを選択してください。',
+    modelError: 'QwenのモデルIDを確認してください。', regionalKey: '選択したリージョンとワークスペースのAPIキーを入力してください。',
+    saveError: '本体への保存を確認できませんでした。接続を確認してから再試行してください。',
+    sessionError: '設定ツールを開き直してから、もう一度お試しください。',
+    testClaude: 'Claude APIをテスト', testingClaude: 'Anthropicにテストメッセージを送っています…',
+    testGemini: "Gemini APIキーを確認",
+    testingGemini: "Googleにキーを確認しています…",
+    geminiSuccess: "GoogleがGemini APIキーを受け付けました。",
+    geminiInvalid: "GoogleがGemini APIキーを無効または期限切れと判定しました。",
+    geminiHttp: "Gemini APIキーの確認でHTTP {code}が返りました。",
+    geminiNetwork: "Gemini APIキーの確認を完了できませんでした。",
+    claudeSuccess: 'Claudeから応答がありました。このPCからはキーとモデルが使えています。',
+    claudeAuth: 'Anthropicがキーを拒否しました。Claude APIキーが有効か確認してください。',
+    claudeBilling: 'Anthropicから課金、残高、または利用上限に関するエラーが返りました。',
+    claudeModel: 'Anthropicからモデルの利用可否に関するエラーが返りました。',
+    claudeEmpty: 'Claude APIからテキストが返りませんでした。', claudeHttp: 'AnthropicからHTTP {code}が返りました。',
+    claudeNetwork: 'このPCからClaude APIのテストを完了できませんでした。',
+  },
+};
+const serverErrors = [
+  [/Mosaicoが見つかりません/, 'disconnected'], [/USBを使用中/, 'busy'],
+  [/Vibe Mode|通常起動/, 'firmware'], [/対応ファームウェア/, 'unsupported'],
+  [/Muse SDKトークンの形式/, 'tokenError'], [/APIキーの形式/, 'keyError'],
+  [/ワークスペースIDを確認/, 'workspaceError'], [/リージョンを選択/, 'regionError'],
+  [/モデルIDを確認/, 'modelError'], [/リージョンとワークスペースのAPIキー/, 'regionalKey'],
+  [/保存できませんでした|保存を確認/, 'saveError'],
+];
+let language = 'ja';
+try {
+  const savedLanguage = localStorage.getItem('muse-setup-language');
+  if (Object.hasOwn(strings, savedLanguage)) language = savedLanguage;
+} catch {}
+let currentStatus = 'checking';
+let diagnosticCode = '';
+function renderLanguage() {
+  const t = strings[language];
+  document.documentElement.lang = language;
+  document.title = t.heading;
+  languageSelect.value = language;
+  for (const node of document.querySelectorAll('[data-i18n]')) node.textContent = t[node.dataset.i18n];
+  for (const node of document.querySelectorAll('[data-i18n-label]')) node.label = t[node.dataset.i18nLabel];
+  testClaude.textContent = t[provider.value === 'gemini' ? 'testGemini' : 'testClaude'];
+  const credential = provider.value === 'muse' ? t.museToken : t.apiKey;
+  keyLabel.textContent = credential;
+  keyNote.textContent = t.museNote;
+  status.textContent = t[currentStatus].replace('{credential}', credential).replace('{code}', diagnosticCode);
+}
+function show(message) {
+  currentStatus = message;
+  renderLanguage();
+}
+languageSelect.addEventListener('change', () => {
+  language = languageSelect.value;
+  try { localStorage.setItem('muse-setup-language', language); } catch {}
+  renderLanguage();
+});
 
 async function request(data) {
   const response = await fetch('/api', {
@@ -58,25 +237,33 @@ async function request(data) {
     body: JSON.stringify(data)
   });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error || '本体に接続できませんでした。');
+  if (!response.ok) {
+    const fallback = response.status === 403 ? 'sessionError' : data.op === 'set' ? 'saveError' : 'connectionError';
+    throw new Error(serverErrors.find(([pattern]) => pattern.test(result.error || ''))?.[1] || fallback);
+  }
   return result;
 }
 
 async function check() {
-  provider.disabled = field.disabled = save.disabled = refresh.disabled = true;
-  const isQwen = provider.value === 'qwen';
+  provider.disabled = field.disabled = save.disabled = refresh.disabled = testClaude.disabled = true;
+  const selected = provider.value;
+  const isQwen = selected === 'qwen';
+  const isMuse = selected === 'muse';
+  const canTest = selected === 'claude' || selected === 'gemini';
+  testClaude.hidden = !canTest;
+  field.maxLength = isMuse ? 48 : selected === 'google' ? 255 : 511;
+  keyNote.hidden = !isMuse;
   qwen.hidden = !isQwen;
   qwen.disabled = true;
   field.required = !isQwen;
-  status.textContent = 'USB接続を確認しています…';
+  show('checking');
   try {
     const result = await request({op: 'status', provider: provider.value});
-    const name = provider.selectedOptions[0].text;
     if (!result.supported) {
-      status.textContent = 'ESP-Mosaicoに接続しました。入力を有効にするには、' + name + '対応ファームウェアをインストールしてください。';
+      show('unsupported');
       return;
     }
-    status.textContent = result.configured ? '本体にAPIキーが保存されています。' : 'APIキーを本体に保存できます。';
+    show(result.configured ? 'configured' : 'ready');
     if (isQwen) {
       region.value = String(result.qwen_region ?? 0);
       workspace.value = result.qwen_workspace ?? '';
@@ -86,17 +273,18 @@ async function check() {
     }
     field.disabled = save.disabled = false;
   } catch (error) {
-    status.textContent = error.message;
+    show(Object.hasOwn(strings[language], error.message) ? error.message : 'connectionError');
   } finally {
     provider.disabled = refresh.disabled = false;
+    if (canTest) field.disabled = testClaude.disabled = false;
   }
 }
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
   if (save.disabled) return;
-  provider.disabled = field.disabled = save.disabled = refresh.disabled = true;
-  status.textContent = '本体に保存しています…';
+  provider.disabled = field.disabled = save.disabled = refresh.disabled = testClaude.disabled = true;
+  show('saving');
   try {
     const data = {op: 'set', provider: provider.value, key: field.value};
     if (provider.value === 'qwen') {
@@ -105,15 +293,40 @@ form.addEventListener('submit', async event => {
       data.qwen_model = model.value.trim();
       qwen.disabled = true;
     }
-    await request(data);
+    const result = await request(data);
     field.required = provider.value !== 'qwen';
-    status.textContent = '本体に保存しました。本体の会話AIで該当するサービスを選んでください。';
+    if (result.restart) {
+      show('savedMuse');
+    } else if (provider.value === 'google') {
+      show('savedGoogle');
+    } else {
+      show('saved');
+    }
   } catch (error) {
-    status.textContent = error.message;
+    show(Object.hasOwn(strings[language], error.message) ? error.message : 'saveError');
   } finally {
     field.value = '';
     qwen.disabled = qwen.hidden;
     provider.disabled = field.disabled = save.disabled = refresh.disabled = false;
+    testClaude.disabled = testClaude.hidden;
+  }
+});
+testClaude.addEventListener('click', async () => {
+  if (testClaude.disabled || !field.reportValidity()) return;
+  const wasSaveDisabled = save.disabled;
+  provider.disabled = field.disabled = save.disabled = refresh.disabled = testClaude.disabled = true;
+  const gemini = provider.value === 'gemini';
+  const networkError = gemini ? 'geminiNetwork' : 'claudeNetwork';
+  show(gemini ? 'testingGemini' : 'testingClaude');
+  try {
+    const result = await request({op: gemini ? 'test_gemini' : 'test_claude', key: field.value});
+    diagnosticCode = Number.isInteger(result.status) ? String(result.status) : '';
+    show(Object.hasOwn(strings[language], result.result) ? result.result : networkError);
+  } catch (error) {
+    show(Object.hasOwn(strings[language], error.message) ? error.message : networkError);
+  } finally {
+    provider.disabled = field.disabled = refresh.disabled = testClaude.disabled = false;
+    save.disabled = wasSaveDisabled;
   }
 });
 refresh.addEventListener('click', check);

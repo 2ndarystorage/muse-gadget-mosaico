@@ -32,6 +32,7 @@
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
 #include "muse_google_tts.h"
 #include "muse_openai_chat.h"
+#include "muse_ai_logos.h"
 #endif
 #include "muse_battery.h"
 #include "muse_ble.h"
@@ -96,7 +97,7 @@ static lv_obj_t *s_proxy_mode, *s_proxy_host, *s_proxy_port, *s_proxy_user, *s_p
 static bool s_proxy_saving;
 static lv_obj_t *s_home, *s_wifi, *s_hatch, *s_ble, *s_sound, *s_sleep, *s_battery, *s_power, *s_text;
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
-static lv_obj_t *s_ai;
+static lv_obj_t *s_ai, *s_ai_models;
 #endif
 
 /*
@@ -582,7 +583,7 @@ static void drop(lv_obj_t *p)
 {
     lv_obj_t **const pages[] = { &s_wifi, &s_hatch, &s_ble, &s_sound, &s_sleep, &s_battery, &s_power, &s_text, &s_proxy,
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
-        &s_ai,
+        &s_ai, &s_ai_models,
 #endif
     };
     for (size_t i = 0; i < sizeof(pages) / sizeof(pages[0]); i++) {
@@ -628,6 +629,12 @@ static void go_back(void)
         network_proxy_wipe(&s_proxy_edit, sizeof(s_proxy_edit));
         show(s_wifi);
         drop(prev);
+#if CONFIG_MUSE_BOARD_ESP_MOSAICO
+    } else if (s_current == s_ai_models) {
+        lv_obj_t *prev = s_ai_models;
+        show(s_ai);
+        drop(prev);
+#endif
     } else if (s_current != s_home) {
         show(s_home);
     }
@@ -1554,13 +1561,90 @@ static lv_obj_t *s_ai_deepseek_key_value, *s_ai_glm_key_value, *s_ai_qwen_key_va
 static bool s_ai_deepseek_key_error, s_ai_glm_key_error, s_ai_qwen_key_error, s_ai_gemini_key_error;
 static const char *const CHAT_NAMES[] = { "Muse", "ChatGPT", "Claude", "DeepSeek", "GLM", "Qwen", "Gemini" };
 static const char *const TTS_NAMES[] = { "Google", "OpenAI", "Off" };
+static lv_obj_t *s_ai_model_rows[MUSE_CHAT_COUNT], *s_ai_model_names[MUSE_CHAT_COUNT];
+static lv_obj_t *s_ai_model_checks[MUSE_CHAT_COUNT], *s_ai_models_empty;
+
+static bool chat_provider_ready(int provider)
+{
+    switch (provider) {
+    case MUSE_CHAT_MUSE: return muse_link_sdk_token() != NULL;
+    case MUSE_CHAT_OPENAI: return muse_settings_openai_configured();
+    case MUSE_CHAT_CLAUDE: return muse_settings_claude_configured();
+    case MUSE_CHAT_DEEPSEEK: return muse_settings_deepseek_configured();
+    case MUSE_CHAT_GLM: return muse_settings_glm_configured();
+    case MUSE_CHAT_QWEN: return muse_settings_qwen_ready();
+    case MUSE_CHAT_GEMINI: return muse_settings_gemini_configured();
+    default: return false;
+    }
+}
+
+static void tick_ai_models(void)
+{
+    const int selected = muse_settings_chat_provider();
+    bool any_ready = false;
+    for (int i = 0; i < MUSE_CHAT_COUNT; i++) {
+        bool ready = chat_provider_ready(i);
+        lv_obj_set_flag(s_ai_model_rows[i], LV_OBJ_FLAG_HIDDEN, !ready);
+        if (!ready) continue;
+        any_ready = true;
+        char model[64];
+        const char *name = CHAT_NAMES[i];
+        switch (i) {
+        case MUSE_CHAT_OPENAI: muse_settings_openai_model(model, sizeof(model)); name = model; break;
+        case MUSE_CHAT_CLAUDE: muse_settings_claude_model(model, sizeof(model)); name = model; break;
+        case MUSE_CHAT_QWEN: muse_settings_qwen_model(model, sizeof(model)); name = model; break;
+        case MUSE_CHAT_DEEPSEEK: name = MUSE_DEEPSEEK_CHAT_MODEL; break;
+        case MUSE_CHAT_GLM: name = MUSE_GLM_CHAT_MODEL; break;
+        case MUSE_CHAT_GEMINI: name = MUSE_GEMINI_CHAT_MODEL; break;
+        default: break;
+        }
+        set_text(s_ai_model_names[i], name);
+        set_text(s_ai_model_checks[i], i == selected ? LV_SYMBOL_OK : "");
+    }
+    lv_obj_set_flag(s_ai_models_empty, LV_OBJ_FLAG_HIDDEN, any_ready);
+}
+
+static void on_ai_model_select(lv_event_t *event)
+{
+    const int provider = (int)(intptr_t)lv_event_get_user_data(event);
+    if (!chat_provider_ready(provider) || provider == muse_settings_chat_provider()) return;
+    muse_hatch_turn_cancel();
+    muse_openai_chat_clear();
+    muse_settings_set_chat_provider(provider);
+    tick_ai_models();
+}
 
 static void on_ai_chat(lv_event_t *event)
 {
     (void)event;
-    muse_hatch_turn_cancel();
-    muse_openai_chat_clear();
-    muse_settings_set_chat_provider((muse_settings_chat_provider() + 1) % MUSE_CHAT_COUNT);
+    static const lv_image_dsc_t *const logos[MUSE_CHAT_COUNT] = {
+        [MUSE_CHAT_OPENAI] = &ai_logo_openai,
+        [MUSE_CHAT_CLAUDE] = &ai_logo_claude,
+        [MUSE_CHAT_DEEPSEEK] = &ai_logo_deepseek,
+        [MUSE_CHAT_GLM] = &ai_logo_glm,
+        [MUSE_CHAT_QWEN] = &ai_logo_qwen,
+        [MUSE_CHAT_GEMINI] = &ai_logo_gemini,
+    };
+    lv_obj_t *list;
+    s_ai_models = page(s_tile, "Chat AI", true, &list);
+    for (int i = 0; i < MUSE_CHAT_COUNT; i++) {
+        lv_obj_t *item = card(list, true);
+        s_ai_model_rows[i] = item;
+        lv_obj_add_event_cb(item, on_ai_model_select, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        lv_obj_t *icon = logos[i] ? lv_image_create(item)
+                                  : label(item, &lv_font_montserrat_20, COLOR_ACCENT, LV_SYMBOL_AUDIO);
+        if (logos[i]) lv_image_set_src(icon, logos[i]);
+        lv_obj_set_width(icon, 24);
+        s_ai_model_names[i] = label(item, &lv_font_montserrat_20, COLOR_TEXT, "");
+        lv_label_set_long_mode(s_ai_model_names[i], LV_LABEL_LONG_MODE_DOTS);
+        lv_obj_set_flex_grow(s_ai_model_names[i], 1);
+        s_ai_model_checks[i] = label(item, &lv_font_montserrat_20, COLOR_ACCENT, "");
+        lv_obj_set_width(s_ai_model_checks[i], 24);
+        lv_obj_set_style_text_align(s_ai_model_checks[i], LV_TEXT_ALIGN_RIGHT, 0);
+    }
+    s_ai_models_empty = note(list, "No chat models configured. Set up a provider on the previous screen.");
+    tick_ai_models();
+    show(s_ai_models);
 }
 static void on_ai_tts(lv_event_t *event)
 {
@@ -1664,7 +1748,8 @@ static void on_ai_clear(lv_event_t *event)
 }
 static void tick_ai(void)
 {
-    set_text(s_ai_chat_value, CHAT_NAMES[muse_settings_chat_provider()]);
+    const int active_chat = muse_settings_chat_provider();
+    set_text(s_ai_chat_value, chat_provider_ready(active_chat) ? CHAT_NAMES[active_chat] : "Not set");
     set_text(s_ai_tts_value, TTS_NAMES[muse_settings_tts_provider()]);
     set_text(s_ai_key_value, muse_settings_openai_configured() ? "Set" : "Not set");
     set_text(s_ai_google_key_value, muse_settings_google_tts_configured() ? "Set" : "Not set");
@@ -1702,7 +1787,7 @@ static void build_ai_page(lv_obj_t *tile)
     s_ai = page(tile, "AI & VOICE", true, &list);
     row(list, NULL, "Chat AI", &s_ai_chat_value, on_ai_chat, NULL);
     row(list, NULL, "TTS", &s_ai_tts_value, on_ai_tts, NULL);
-    note(list, "Tap to switch. STT stays on Muse. Changes apply to the next turn.");
+    note(list, "Choose one configured model under Chat AI. STT uses Muse.");
     row(list, NULL, "OpenAI API key", &s_ai_key_value, on_ai_key, NULL);
     row(list, NULL, "OpenAI model", &s_ai_model_value, on_ai_model, NULL);
     row(list, NULL, "Gemini API key", &s_ai_gemini_key_value, on_ai_gemini_key, NULL);
@@ -2248,6 +2333,7 @@ void muse_settings_ui_tick(bool visible)
     }
 #if CONFIG_MUSE_BOARD_ESP_MOSAICO
     else if (s_current == s_ai) { tick_ai(); }
+    else if (s_current == s_ai_models) { tick_ai_models(); }
 #endif
     else if (s_current == s_sound) {
         tick_sound();

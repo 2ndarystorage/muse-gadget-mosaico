@@ -60,6 +60,7 @@ float muse_audio_level(const int16_t *mono, size_t frames);
 
 /* Short UI chirp: rising for "go", falling for "done". */
 void muse_audio_chirp(int rising);
+void muse_audio_recording_cue(void);
 /* Two-note "ping" for a reply that just arrived. */
 void muse_audio_notify(void);
 

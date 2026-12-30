@@ -25,6 +25,15 @@ def decode_identity(payload, port, expected_id=None):
 
 
 class SetupLink(iris.IrisClient):
+    def close(self):
+        # The serial read has a short timeout. Let it finish before pySerial
+        # closes its Windows overlapped-I/O handles.
+        link, self.link = self.link, None
+        if self.reader is not None and self.reader.ident is not None:
+            self.reader.join()
+        if link is not None:
+            link.close()
+
     def dispatch(self, raw):
         # Identity belongs to HELLO; STATUS only carries current counters.
         try:

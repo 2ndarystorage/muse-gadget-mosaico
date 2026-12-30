@@ -473,15 +473,15 @@ float muse_audio_level(const int16_t *mono, size_t frames)
     return l < 0 ? 0 : (l > 1 ? 1 : l);
 }
 
-void muse_audio_chirp(int rising)
+static void chirp(int rising, int frames)
 {
     enum { MS = 90, N = MUSE_AUDIO_RATE * MS / 1000 };
     static int16_t buf[N];
     float f0 = rising ? 620.0f : 980.0f;
     float f1 = rising ? 1180.0f : 560.0f;
     float phase = 0;
-    for (int i = 0; i < N; i++) {
-        float x = (float)i / N;
+    for (int i = 0; i < frames; i++) {
+        float x = (float)i / frames;
         float f = f0 + (f1 - f0) * x;
         phase += 2.0f * (float)M_PI * f / MUSE_AUDIO_RATE;
         float env = (x < 0.1f ? x / 0.1f : 1.0f) * (1.0f - x) * (1.0f - x);
@@ -489,7 +489,17 @@ void muse_audio_chirp(int rising)
         float s = sinf(phase) + 0.3f * sinf(3.0f * phase);
         buf[i] = (int16_t)(s * env * 7000.0f);
     }
-    muse_audio_write(buf, N);
+    muse_audio_write(buf, frames);
+}
+
+void muse_audio_chirp(int rising)
+{
+    chirp(rising, MUSE_AUDIO_RATE * 90 / 1000);
+}
+
+void muse_audio_recording_cue(void)
+{
+    chirp(1, MUSE_AUDIO_RATE * 40 / 1000);
 }
 
 #if CONFIG_MUSE_REPLY_NOTIFY

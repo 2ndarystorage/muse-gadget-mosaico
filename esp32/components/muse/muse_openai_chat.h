@@ -1,6 +1,9 @@
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>
+#define MUSE_DEEPSEEK_CHAT_MODEL "deepseek-flash"
+#define MUSE_GLM_CHAT_MODEL "glm-5.4"
+#define MUSE_GEMINI_CHAT_MODEL "gemini-helium"
 #ifdef __cplusplus
 extern "C" {
 #endif

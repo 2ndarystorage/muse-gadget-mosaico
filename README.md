@@ -10,12 +10,13 @@ ESP-Mosaicoの480×480タッチ画面に「きなこ」を表示し、声で会�
 
 ## ダウンロード
 
-**最新開発版： [v2.3.0-beta2（Pre-release）](https://github.com/2ndarystorage/muse-gadget-mosaico/releases/tag/v2.3.0-beta2)**。アプリ本体の `.irisfw` と、紹介文・画像・Mac用ツールをまとめた `-IDEA.zip` を配布しています。[形式の違いと公開方法](docs/mosaico-store/Package-Formats.md)。以下の機能説明・通常配布リンクは公開版v2.2.2を基準にしています。
+**最新版は [v2.3.3](https://github.com/2ndarystorage/muse-gadget-mosaico/releases/tag/v2.3.3) です。**
 
-| ファイル | 用途・バージョン |
+| ファイル | 用途 |
 |---|---|
-| **[本体ファームウェアをダウンロード](https://github.com/2ndarystorage/muse-gadget-mosaico/raw/refs/heads/main/releases/Muse-Gadget-Mosaico-v2.2.2.irisfw)** | ESP-Mosaico用アプリ **v2.2.2**。Vibe ModeのSystem Updateからインストールします。 |
-| **[Mac用USBセットアップツールをダウンロード（ZIP）](https://github.com/2ndarystorage/muse-gadget-mosaico/raw/refs/heads/main/downloads/Mosaico-USB-Setup-Mac-v1.0.2.zip)** | Mac用ツール **v1.0.2**。Wi-Fi・Muse SDKトークン・APIキーなどをUSBで設定できます。**一般公開・ログイン不要**です。 |
+| **[本体ファームウェア（.irisfw）](https://github.com/2ndarystorage/muse-gadget-mosaico/releases/download/v2.3.3/Muse-Gadget-Mosaico-v2.3.3.irisfw)** | ESP-MosaicoのVibe ModeからSystem Updateでインストールします。 |
+| **[Windows用APIキー設定ツール（ZIP）](https://github.com/2ndarystorage/muse-gadget-mosaico/releases/download/v2.3.3/APIKeySettings_win.zip)** | 展開して `Start-API-Setup.cmd` を起動します。 |
+| **[macOS用APIキー設定ツール（ZIP）](https://github.com/2ndarystorage/muse-gadget-mosaico/releases/download/v2.3.3/APIKeySettings_mac.zip)** | 展開して `Start-API-Setup.command` を起動します。 |
 | [Mac用ツールの詳しい使い方](mac-usb-setup/Getting-Started.md) | 必要なもの、起動方法、設定の記憶、トラブル対応。ZIP内にも同梱しています。 |
 
 Mac用ツールには **Python 3.9以降**が必要です。USB通信ライブラリは同梱しているため、別のGatewayやESP-IDF、pipでのライブラリ追加は不要です。
@@ -26,37 +27,31 @@ Mac用ツールには **Python 3.9以降**が必要です。USB通信ライブ�
 
 [インストール](#本体にインストールする) · [初期設定](#macからusbで初期設定する) · [使い方](#使い方) · [困ったとき](#困ったとき) · [ビルド](#ソースからビルドする)
 
-## Claude・DeepSeek・GLM・Qwen・Geminiで音声会話する（ソースからビルドした場合）
+## v2.3.3の新機能と操作動画
 
-Claude対応を含むビルドでは、設定の **AI & VOICE** を開き、**Claude API key** に
-AnthropicのAPIキーを保存して、**Chat AI** を **Claude** に切り替えます。
-**DeepSeek API key** にDeepSeekのキーを保存し、**Chat AI** を **DeepSeek** にすると、
-`deepseek-flash` で会話できます。
+| 動画（MP4） | 見どころ |
+|---|---|
+| **[STT → AI → TTS](https://github.com/2ndarystorage/muse-gadget-mosaico/releases/download/v2.3.3/Mosaico-STT-AI-TTS.mp4)** | 英語で質問し、Museが文字起こしした内容にDeepSeekが回答し、本体が音声で読み上げます。実機の画面と読み上げ音声をUSB経由で収録しています。 |
+| **[本体で会話AIモデルを選ぶ](https://github.com/2ndarystorage/muse-gadget-mosaico/releases/download/v2.3.3/Mosaico-AI-model-selection.mp4)** | 「会話AIと音声」→「会話AI」を開き、設定済みモデルのロゴ付き一覧から1件を選びます。選択中のモデルは右側のチェックで確認できます。 |
+| **[PCでAPIキーを初期設定する](https://github.com/2ndarystorage/muse-gadget-mosaico/releases/download/v2.3.3/Mosaico-PC-API-key-setup.mp4)** | 設定ツールをEnglishに切り替え、サービスの選択肢を表示してから、キーの入力と保存手順を案内します。デモ用の入力を使用しています。 |
 
-Claudeの既定モデルは `claude-haiku-4-5` です。**Claude model** で変更できます。
+動画の案内は英語です。本体の設定画面は日本語表示です。
 
-Muse SDKトークンは音声認識に使います。読み上げは **TTS** で Google、OpenAI、Off
-から選びます。GoogleまたはOpenAIを選んだ場合は対応するTTS用キーも設定してください。
-Claudeを選ぶと、Museで文字起こしした発話と直近の会話がAnthropicに送信されます。
-**Clear conversation** で履歴を消去できます。
-
-GeminiはGoogle AI Studioで発行したAPIキーを使い、`gemini-helium` で会話します。
-GLMにはZ.aiの標準APIキーを使います。Alibaba Cloud Model StudioのQwenでは、
-USBのHTML設定ツールで、キーを発行したリージョン、ワークスペースID、モデルIDを指定します。
-リージョンの初期値は日本（東京）です。Windowsでは `Start-API-Setup.cmd`、
-macOSでは `Start-API-Setup.command` でHTML画面を開きます。
+- **会話と読み上げ。** AIボタンを押したまま、短い開始音が鳴ったら話し、話し終えたらボタンを離します。開始音はマイクが最初の音声を取り込んだ後に鳴ります。Museが音声認識を行い、選択したモデルが返答を生成します。読み上げはGoogle、OpenAI、オフから選べます。
+- **会話AIの選択。** Muse、OpenAI（ChatGPT）、Claude、DeepSeek、GLM（Z.ai標準API）、Qwen（Alibaba Cloud）、Geminiに対応します。モデル一覧に表示するのは設定済みのサービスです。Qwenはキーに加えてリージョンとワークスペースIDが必要です。Claudeの既定値は `claude-haiku-4-5`、DeepSeekは `deepseek-flash` です。
+- **USBで画面キャプチャー・操作。** WindowsまたはmacOSでUSBミラービューアを起動すると、本体画面のタップ、スワイプ、ボタン操作、PNG保存ができます。録画はFFmpegが必要です。ファームウェア更新やAPIキー設定を行う前に、USBミラービューアを閉じてください。[ミラービューアの起動と操作](esp32/docs/mirror.md#esp-mosaico-over-esp-iris)
 
 ## できること
 
 | 機能 | 内容 |
 |---|---|
-| 音声で会話 | AIボタンを押して話す、または設定で「Hey Muse」を有効化。会話AIはMuse／ChatGPTから選べます。 |
+| 音声で会話 | AIボタンを押して話す、または設定で「Hey Muse」を有効化。設定済みの会話AIモデルから1件を選べます。 |
 | 日本語字幕・読み上げ | Google Cloud TTS／OpenAI TTS／字幕のみを選べます。音声認識はMuseを使用します。 |
 | カメラで説明 | 付属カメラで撮影し、OpenAIが写っているものを説明します。 |
 | 写真フォルダ | 撮影画像を本体に保存し、閲覧・削除・削除の取り消しができます。 |
 | ニュース・天気 | 種類を選んで読み上げ。初期地域は川崎市です。 |
 | 見た目の変更 | 背景9種、サングラス7種、追加画像3枚と24秒ごとの自動切り替え。 |
-| Macから設定 | USB経由で入力し、必要に応じてmacOSキーチェーンに記憶できます。 |
+| PCから設定 | Windows・macOSからUSB経由でAPIキーとMuse SDKトークンを設定できます。 |
 
 ## 必要なもの
 
@@ -64,7 +59,7 @@ macOSでは `Start-API-Setup.command` でHTML画面を開きます。
 - インターネットに接続できるWi-Fi。
 - Museアプリ、Muse SDKトークン（[トークン発行ページ](https://gadgets.muse.ai/settings/sdk-tokens)）。
 - 使用する機能に応じて、OpenAI APIキーまたはGoogle Cloud TTS APIキー。
-- USBで初期設定する場合はMacとPython 3.9以降（[Pythonの入手先](https://www.python.org/downloads/macos/)）。
+- USBで初期設定する場合はWindowsまたはmacOSとPython 3.9以降（[Pythonの入手先](https://www.python.org/downloads/)）。
 - カメラ機能を使う場合はESP-Mosaico付属のカメラモジュール。
 
 キー・トークンは各自のアカウントで用意してください。配布ファイルには含まれていません。OpenAI・Googleなどの利用料金は、各サービスの契約に従います。
@@ -84,12 +79,32 @@ Mac用セットアップツールは、Wi-Fi・キーなどの設定用です。
 接続先の `product_contract = esp-mosaico/v2` を確認し、`mosaico.py` のある開発ワークスペースから実行します。
 
 ```sh
-python3 mosaico.py iris system-update --bundle "/path/to/Muse-Gadget-Mosaico-v2.2.2.irisfw"
+python3 mosaico.py iris system-update --bundle "/path/to/Muse-Gadget-Mosaico-v2.3.3.irisfw"
 ```
 
 保持型Vibe Modeの構成では、`idf.py flash` やフラッシュ全体の消去を行わず、System Updateを使用してください。
 
 </details>
+
+## Windows・macOSのAPIキー設定ツール
+
+このツールは、Muse Gadget Mosaico 2.3.3で使用するキーやトークンを、USB経由で本体に保存します。Python 3.9以降、ブラウザー、データ通信対応のUSBケーブルが必要です。
+
+1. **本体を接続する。** ESP-Mosaicoを通常起動し、キャラクター画面が出てからPCにUSB接続します。
+2. **設定ツールを開く。** Windowsは `APIKeySettings_win.zip`、macOSは `APIKeySettings_mac.zip` を展開します。Windowsでは `Start-API-Setup.cmd`、macOSでは `Start-API-Setup.command` を開くと、ブラウザーに設定ページが表示されます。
+3. **言語を選ぶ。** 画面上部の「Language / 语言 / 言語」から **English / 简体中文 / 日本語** を選びます。
+4. **サービスとキーを指定する。** 「サービス」で対象を選び、発行済みのキーを非表示の入力欄に入力します。Alibaba Cloud / Qwenの場合は、キーを発行したリージョンと、ワークスペースID、モデルIDも指定します。リージョンの初期値は日本（東京）です。
+5. **本体に保存する。** 「本体に保存」を押し、保存完了の表示を確認します。Muse SDKトークンの保存後は本体が再起動します。キャラクター画面に戻ったら「接続を再確認」を押します。
+6. **本体で使うサービスを選ぶ。** 本体の「会話AIと音声」→「会話AI」を開きます。設定済みのモデルが提供元のロゴ付きで表示されるので、使うモデルを1つ選びます。選択中のモデルにはチェックが付きます。Google Cloud Text-to-Speechを使う場合は、本体の読み上げ設定でGoogleを選びます。
+
+| 設定項目 | 用途 |
+|---|---|
+| Muse SDKトークン | Museとの会話と、各会話AIに渡す文字起こし |
+| OpenAI APIキー | ChatGPT、カメラ画像の説明、OpenAIの読み上げ |
+| Claude・DeepSeek・GLM・Qwen・GeminiのAPIキー | 選んだサービスで会話の返答を生成。GLMにはZ.ai標準APIのキーを使います |
+| Google Cloud Text-to-Speech APIキー | Googleの音声読み上げ |
+
+入力欄が無効な場合は、USB接続、本体の起動状態、対応ファームウェアを確認して「接続を再確認」を押してください。設定画面の「保存済み」は本体にキーが入っていることを示します。ClaudeとGeminiには設定ツール内に確認ボタンがあります。Geminiの確認は、Googleがキーを受け付けるかを調べます。会話や読み上げを本体で試すと、モデルや読み上げも確認できます。
 
 ## MacからUSBで初期設定する
 

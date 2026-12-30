@@ -464,8 +464,7 @@ static void take_pre(rec_stats_t *st, size_t chunks)
  * as it goes if it can.
  * If not, the note is kept in s_rec to send later, and streams from partway
  * if Hatch comes within reach. Returns false if Hatch failed the turn with no
- * kept note to fall back on (why says what failed). There is no start chirp:
- * anything played now would land on top of the first words.
+ * kept note to fall back on (why says what failed).
  */
 static bool record(bool seeded, char *why, size_t cap)
 {
@@ -965,7 +964,16 @@ static note_result_t note_held(bool wake, bool barge_in)
         pre_put();
         if (!wake) muse_state_set_level(muse_audio_level(s_chunk, MUSE_AUDIO_CHUNK));
         /* Conservatively exclude a block whose read overlapped release. */
-        if (xQueuePeek(s_queue, &ev, 0) != pdTRUE) captured += MUSE_AUDIO_CHUNK;
+        if (xQueuePeek(s_queue, &ev, 0) != pdTRUE) {
+#if CONFIG_MUSE_BOARD_ESP_MOSAICO
+            /* Keep the first mic block before playing the cue. The next read
+             * consumes queued RX audio, including speech during the cue. */
+            if (!captured && !wake && muse_settings_speaker_on()) {
+                muse_audio_recording_cue();
+            }
+#endif
+            captured += MUSE_AUDIO_CHUNK;
+        }
     }
 }
 
